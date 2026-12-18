@@ -1,6 +1,6 @@
 
 import { httpsCallable } from "firebase/functions";
-import { functions } from "../config/firebase";
+import { auth, functions } from "../config/firebase";
 
 interface GetMyAccountResponse {
   success: boolean;
@@ -13,7 +13,16 @@ interface GetMyAccountResponse {
   };
 }
 
-export async function getMyAccount() {
+export async function getMyAccount(): Promise<GetMyAccountResponse> {
+  const currentUser = auth.currentUser;
+
+  if (!currentUser) {
+    throw new Error("No authenticated Firebase user found.");
+  }
+
+  // Get the current Firebase ID token without forcing a refresh.
+  await currentUser.getIdToken();
+
   const callable = httpsCallable<void, GetMyAccountResponse>(
     functions,
     "getMyAccount"

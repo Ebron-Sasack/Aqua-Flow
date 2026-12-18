@@ -9,7 +9,12 @@ interface GetMyAccountResponse {
 }
 
 export async function getMyAccount(): Promise<GetMyAccountResponse> {
-  const callable = httpsCallable<void, GetMyAccountResponse>(functions, "getMyAccount");
+  const callable = httpsCallable<void, GetMyAccountResponse>(
+    functions,
+    "getMyAccount"
+  );
+
   const result = await callable();
+
   return result.data;
 }
