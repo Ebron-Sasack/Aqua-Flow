@@ -28,7 +28,7 @@ function parseCartItems(value: unknown): CartLine[] {
   const lines = value.map((line) => {
     const item = line as Partial<CartLine>;
     if (typeof item.productId !== "string" || !item.productId.trim() ||
-        !Number.isInteger(item.quantity) || Number(item.quantity) < 1 || Number(item.quantity) > 200) {
+        !Number.isInteger(item.quantity) || Number(item.quantity) < 1 || Number(item.quantity) > 100000) {
       throw new HttpsError("invalid-argument", "Invalid cart item.");
     }
     return {productId: item.productId, quantity: Number(item.quantity)};
