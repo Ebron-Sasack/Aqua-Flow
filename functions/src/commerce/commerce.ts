@@ -168,6 +168,20 @@ export const updateOrderStatus = onCall(async (request) => {
   const status = request.data?.status as OrderStatus;
   if (!["shipped", "delivered"].includes(status)) throw new HttpsError("invalid-argument", "Admin can move confirmed orders to shipped or shipped orders to delivered.");
   const ref = orders.doc(orderId);
+  const beforeCancel = await ref.get();
+  if (!beforeCancel.exists || beforeCancel.data()?.userId !== user.uid) throw new HttpsError("not-found", "Order not found.");
+  const beforeData = beforeCancel.data()!;
+  if (beforeData.status !== "confirmed" && beforeData.status !== "pending_payment") throw new HttpsError("failed-precondition", "Orders can only be cancelled before shipment.");
+  if (beforeData.paymentLinkId && beforeData.paymentStatus !== "paid") {
+    const credentials = Buffer.from(`${razorpayKeyId.value()}:${razorpayKeySecret.value()}`).toString("base64");
+    const paymentStatusResponse = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(String(beforeData.paymentLinkId))}`, {headers: {"Authorization": `Basic ${credentials}`}});
+    const paymentLink = await paymentStatusResponse.json() as {status?: string};
+    if (!paymentStatusResponse.ok) throw new HttpsError("unavailable", "Unable to check the online payment before cancellation.");
+    if (paymentLink.status === "paid") throw new HttpsError("failed-precondition", "Payment is already completed. Verify payment before cancelling.");
+    if (paymentLink.status !== "cancelled" && paymentLink.status !== "expired") {
+      await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(String(beforeData.paymentLinkId))}/cancel`, {method: "POST", headers: {"Authorization": `Basic ${credentials}`}});
+    }
+  }
   await adminDb.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     if (!doc.exists) throw new HttpsError("not-found", "Order not found.");
@@ -180,7 +194,7 @@ export const updateOrderStatus = onCall(async (request) => {
   return {success: true};
 });
 
-export const cancelMyOrder = onCall(async (request) => {
+export const cancelMyOrder = onCall({secrets: [razorpayKeyId, razorpayKeySecret]}, async (request) => {
   const user = await requireRole(request, ["customer", "dealer"]);
   const orderId = cleanText(request.data?.orderId, "Order ID");
   const reason = typeof request.data?.reason === "string" ? request.data.reason.trim().slice(0, 300) : "";
@@ -189,8 +203,8 @@ export const cancelMyOrder = onCall(async (request) => {
     const doc = await tx.get(ref);
     if (!doc.exists || doc.data()?.userId !== user.uid) throw new HttpsError("not-found", "Order not found.");
     const data = doc.data()!;
-    if (data.status !== "confirmed") throw new HttpsError("failed-precondition", "Orders can only be cancelled before shipment.");
-    if (data.orderType === "customer") {
+    if (data.status !== "confirmed" && data.status !== "pending_payment") throw new HttpsError("failed-precondition", "Orders can only be cancelled before shipment.");
+    if (data.orderType === "customer" && data.status === "confirmed") {
       for (const item of data.items ?? []) {
         const productRef = products.doc(item.productId);
         const productDoc = await tx.get(productRef);
@@ -198,7 +212,7 @@ export const cancelMyOrder = onCall(async (request) => {
       }
     }
     tx.update(ref, {status: "cancelled", cancellationReason: reason, cancelledAt: FieldValue.serverTimestamp(),
-      refundStatus: data.paymentMethod === "cod" ? "not_required" : "pending", updatedAt: FieldValue.serverTimestamp()});
+      refundStatus: data.paymentStatus === "paid" ? "pending" : "not_required", updatedAt: FieldValue.serverTimestamp()});
   });
   return {success: true};
 });
@@ -391,6 +405,7 @@ export const verifyRazorpayPayment = onCall({secrets: [razorpayKeyId, razorpayKe
     const current = await tx.get(orderRef);
     if (!current.exists) throw new HttpsError("not-found", "Order not found.");
     if (current.data()?.paymentStatus === "paid") return;
+    if (current.data()?.status !== "pending_payment") throw new HttpsError("failed-precondition", "This order is no longer awaiting payment.");
     if (current.data()?.orderType === "customer") {
       const lines = current.data()?.items as {productId: string; quantity: number}[];
       const refs = lines.map((line) => products.doc(line.productId));
