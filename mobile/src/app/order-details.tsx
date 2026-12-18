@@ -94,9 +94,14 @@ export default function OrderDetailsScreen() {
                 </Text>
                 <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>Quantity: {item.quantity || 0}</Text>
               </View>
-              <Text style={{ color: colors.navy, fontSize: 12, fontWeight: "900" }}>
-                ₹{Number(item.subtotal ?? item.total ?? (Number(item.price || 0) * Number(item.quantity || 0))).toLocaleString("en-IN")}
-              </Text>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={{ color: colors.navy, fontSize: 12, fontWeight: "900" }}>
+                  ₹{Number(item.lineTotal ?? item.subtotal ?? item.total ?? (Number(item.unitPrice ?? item.price ?? 0) * Number(item.quantity || 0))).toLocaleString("en-IN")}
+                </Text>
+                <Text style={{ color: colors.muted, fontSize: 10, marginTop: 3 }}>
+                  ₹{Number(item.unitPrice ?? item.price ?? 0).toLocaleString("en-IN")} each
+                </Text>
+              </View>
             </View>
           )) : (
             <Text style={{ color: colors.muted, fontSize: 12 }}>Item information is not available for this order.</Text>
