@@ -20,6 +20,8 @@ export default function ProfileScreen() {
       <Text style={{ color: colors.navy, fontSize: 20, fontWeight: "900", marginTop: 12 }}>{userProfile?.displayName || "Aqua Flow customer"}</Text>
       <Text style={{ color: colors.muted, marginTop: 4 }}>{userProfile?.email || user?.email}</Text>
     </Surface>
+    <Button title="Notifications" onPress={() => router.push("/notifications")} secondary />
+    <View style={{ height: 12 }} />
     <Surface style={{ marginBottom: 18 }}>
       <ProfileRow label="Account role" value={userProfile?.role || "customer"} />
       <ProfileRow label="Account status" value={userProfile?.status || "active"} />
