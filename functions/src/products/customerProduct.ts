@@ -13,6 +13,8 @@ function toCustomerProduct(id: string, data: Record<string, unknown>) {
     retailPrice: Number(data.retailPrice ?? 0),
     wholesalePrice: Number(data.wholesalePrice ?? 0),
     status: data.status === "active" ? "active" as const : "inactive" as const,
+        retailStock: Number(data.retailStock ?? data.stockQuantity ?? 0),
+        categoryId: typeof data.categoryId === "string" ? data.categoryId : "",
     ...(typeof data.category === "string" ? {category: data.category} : {}),
     ...(typeof data.imageUrl === "string" ? {imageUrl: data.imageUrl} : {}),
   };
@@ -20,7 +22,7 @@ function toCustomerProduct(id: string, data: Record<string, unknown>) {
 
 // Customer-facing catalogue: expose active products only.
 export const getCustomerProducts = onCall(async (request) => {
-  await requireRole(request, ["customer"]);
+  await requireRole(request, ["customer", "dealer"]);
 
   const snapshot = await productsCollection.limit(100).get();
   const products = snapshot.docs
