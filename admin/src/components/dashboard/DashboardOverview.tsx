@@ -1,25 +1,15 @@
-import { Package, ShoppingCart, Store, Users } from "lucide-react";
-import { PageHeader } from "../layout/PageHeader";
-import { StatCard } from "./StatCard";
-import { RevenueChart } from "./RevenueChart";
-import { RecentOrders } from "./RecentOrders";
-import { RecentCustomers } from "./RecentCustomers";
-
-export function DashboardOverview() {
-  return (
-    <div>
-      <PageHeader title="Dashboard overview" description="Monitor Aqua Flow operations from one place." />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total orders" value="—" note="Awaiting live order integration" icon={ShoppingCart} />
-        <StatCard label="Total revenue" value="—" note="Awaiting verified payment data" icon={Package} />
-        <StatCard label="Customers" value="—" note="Awaiting customer integration" icon={Users} />
-        <StatCard label="Active dealers" value="—" note="Awaiting dealer integration" icon={Store} />
-      </div>
-      <div className="mb-6 grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <RevenueChart />
-        <RecentCustomers />
-      </div>
-      <RecentOrders />
-    </div>
-  );
+import {useEffect,useState} from "react";
+import {Activity,Package,ShoppingCart,Store,Users,AlertTriangle,RefreshCw} from "lucide-react";
+import {getDashboardAnalytics,type DashboardSummary} from "../../services/dashboardService";
+const cards=[{key:"totalOrders",label:"Total orders",icon:ShoppingCart,tone:"bg-sky-50 text-sky-700"},{key:"customers",label:"Customers",icon:Users,tone:"bg-violet-50 text-violet-700"},{key:"dealers",label:"Approved dealers",icon:Store,tone:"bg-emerald-50 text-emerald-700"},{key:"activeProducts",label:"Active products",icon:Package,tone:"bg-cyan-50 text-cyan-700"}] as const;
+export function DashboardOverview(){
+ const [data,setData]=useState<DashboardSummary|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
+ async function load(){try{setLoading(true);setError("");setData(await getDashboardAnalytics());}catch(e){setError(e instanceof Error?e.message:"Unable to load dashboard.");}finally{setLoading(false);}}
+ useEffect(()=>{void load();},[]);
+ return <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-700">Aqua Flow / Workspace</p><h1 className="mt-2 text-3xl font-black tracking-tight text-slate-900">Good day, Admin</h1><p className="mt-1 text-sm text-slate-500">A clear view of your store activity.</p></div><button onClick={()=>void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm"><RefreshCw size={15}/>{loading?"Refreshing":"Refresh data"}</button></div>
+ {error&&<div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
+ <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(card=>{const Icon=card.icon;return <div key={card.key} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><span className="text-sm font-medium text-slate-500">{card.label}</span><span className={`grid h-10 w-10 place-items-center rounded-xl ${card.tone}`}><Icon size={19}/></span></div><p className="mt-4 text-3xl font-black text-slate-900">{loading?"—":data?.[card.key]??0}</p><p className="mt-1 text-xs text-slate-400">Live Firestore count</p></div>})}</div>
+ <div className="grid gap-4 lg:grid-cols-2"><div className="rounded-2xl border border-amber-100 bg-amber-50 p-5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-amber-700"><Activity size={19}/></span><div><p className="text-sm font-bold text-amber-900">Dealer requests awaiting review</p><p className="text-xs text-amber-700">Approve eligible businesses to enable wholesale access.</p></div></div><p className="mt-5 text-3xl font-black text-amber-950">{loading?"—":data?.pendingDealerApplications??0}</p></div><div className="rounded-2xl border border-rose-100 bg-rose-50 p-5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-rose-700"><AlertTriangle size={19}/></span><div><p className="text-sm font-bold text-rose-900">Products out of stock</p><p className="text-xs text-rose-700">Restock these products to bring them back to the shop.</p></div></div><p className="mt-5 text-3xl font-black text-rose-950">{loading?"—":data?.outOfStockProducts??0}</p></div></div>
+ <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold text-slate-900">Store operations</h2><p className="mt-1 text-sm text-slate-500">Use the navigation to manage products, categories, customer orders and dealer applications. Stock and order actions are validated by Cloud Functions.</p></div>
+ </div>;
 }
