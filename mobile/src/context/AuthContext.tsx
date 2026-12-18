@@ -18,12 +18,12 @@ import {
 
 import {
   doc,
-  getDoc,
   setDoc,
   serverTimestamp,
 } from "firebase/firestore";
 
 import { auth, db } from "../config/firebase";
+import { getMyAccount } from "../services/accountService";
 
 interface UserProfile {
   uid: string;
@@ -55,25 +55,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Monitor Firebase authentication state.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       try {
         setUser(firebaseUser);
+        setUserProfile(null);
 
         if (firebaseUser) {
-          const userRef = doc(db, "users", firebaseUser.uid);
-          const snapshot = await getDoc(userRef);
+          // Verify account through Firebase Cloud Function.
+          const response = await getMyAccount();
 
-          if (snapshot.exists()) {
-            setUserProfile(snapshot.data() as UserProfile);
-          } else {
-            setUserProfile(null);
+          if (!response.success) {
+            throw new Error("Account verification failed.");
           }
-        } else {
-          setUserProfile(null);
+
+          // Use backend-verified account information.
+          const profile: UserProfile = {
+            uid: response.account.uid,
+            email: response.account.email,
+            displayName: firebaseUser.displayName ?? "",
+            role: response.account.role,
+            status: response.account.status as UserProfile["status"],
+          };
+
+          setUserProfile(profile);
         }
       } catch (error) {
-        console.error("Auth state error:", error);
+        console.error("Auth state verification error:", error);
         setUserProfile(null);
       } finally {
         setLoading(false);
@@ -83,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
+  // Customer registration.
   const register = async (
     name: string,
     email: string,
@@ -122,6 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Customer login.
   const login = async (email: string, password: string) => {
     await signInWithEmailAndPassword(
       auth,
@@ -130,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  // Logout.
   const logout = async () => {
     await signOut(auth);
     setUser(null);

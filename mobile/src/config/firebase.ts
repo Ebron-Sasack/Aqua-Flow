@@ -1,16 +1,25 @@
 
 import { initializeApp, getApp, getApps } from "firebase/app";
+
 import {
   initializeAuth,
   getAuth,
-  getReactNativePersistence,
   connectAuthEmulator,
+  type Auth,
 } from "firebase/auth";
+
+// Firebase 13.5.1 React Native runtime export.
+// Its React Native export is missing from the TypeScript declarations.
+// @ts-expect-error React Native conditional export
+import { getReactNativePersistence } from "firebase/auth";
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
+
 import {
   getFirestore,
   connectFirestoreEmulator,
 } from "firebase/firestore";
+
 import {
   getFunctions,
   connectFunctionsEmulator,
@@ -29,7 +38,7 @@ const app = getApps().length === 0
   ? initializeApp(firebaseConfig)
   : getApp();
 
-let auth;
+let auth: Auth;
 
 try {
   auth = initializeAuth(app, {
