@@ -1,7 +1,8 @@
 {
   "firestore": {
-  "rules": "firestore.rules"
-},
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
   "functions": [
     {
       "source": "functions",
@@ -20,22 +21,22 @@
       ]
     }
   ],
-"emulators": {
-  "auth": {
-    "host": "0.0.0.0",
-    "port": 9099
-  },
-  "firestore": {
-    "host": "0.0.0.0",
-    "port": 8080
-  },
-  "functions": {
-    "host": "0.0.0.0",
-    "port": 5001
-  },
-  "ui": {
-    "enabled": true
-  },
-  "singleProjectMode": true
-}
+  "emulators": {
+    "auth": {
+      "host": "0.0.0.0",
+      "port": 9099
+    },
+    "firestore": {
+      "host": "0.0.0.0",
+      "port": 8080
+    },
+    "functions": {
+      "host": "0.0.0.0",
+      "port": 5001
+    },
+    "ui": {
+      "enabled": true
+    },
+    "singleProjectMode": true
+  }
 }
