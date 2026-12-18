@@ -1,5 +1,6 @@
 import {FieldValue} from "firebase-admin/firestore";
 import {onCall, HttpsError} from "firebase-functions/v2/https";
+import {defineSecret} from "firebase-functions/params";
 import {adminDb} from "../config/firebase";
 import {requireRole} from "../middleware/auth";
 
@@ -10,6 +11,8 @@ const users = adminDb.collection("users");
 const products = adminDb.collection("products");
 const orders = adminDb.collection("orders");
 const categories = adminDb.collection("categories");
+const razorpayKeyId = defineSecret("RAZORPAY_KEY_ID");
+const razorpayKeySecret = defineSecret("RAZORPAY_KEY_SECRET");
 
 function cleanText(value: unknown, label: string, max = 160): string {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
@@ -296,4 +299,128 @@ export const getDashboardSummary = onCall(async (request) => {
       outOfStockProducts: outOfStockCount.data().count,
     },
   };
+});
+
+
+// Razorpay Payment Links keep the checkout compatible with Expo Go: payment happens
+// in the browser, then the app asks this callable to verify the link with Razorpay.
+export const createRazorpayPaymentLink = onCall({secrets: [razorpayKeyId, razorpayKeySecret]}, async (request) => {
+  const user = await requireRole(request, ["customer", "dealer"]);
+  const items = parseCartItems(request.data?.items);
+  const address = request.data?.shippingAddress;
+  if (!address || typeof address !== "object") throw new HttpsError("invalid-argument", "Delivery address is required.");
+  const shippingAddress = {
+    fullName: cleanText(address.fullName, "Recipient name"),
+    phone: cleanText(address.phone, "Phone number", 20),
+    line1: cleanText(address.line1, "Address"),
+    line2: typeof address.line2 === "string" ? address.line2.trim() : "",
+    city: cleanText(address.city, "City"),
+    state: cleanText(address.state, "State"),
+    postalCode: cleanText(address.postalCode, "PIN code", 12),
+  };
+  const orderType = user.role === "dealer" ? "dealer" : "customer";
+  const productDocs = await Promise.all(items.map((item) => products.doc(item.productId).get()));
+  const orderItems = [];
+  let total = 0;
+  for (let i = 0; i < items.length; i++) {
+    const doc = productDocs[i];
+    const line = items[i];
+    if (!doc.exists || doc.data()?.status !== "active") throw new HttpsError("failed-precondition", "A product in your cart is unavailable.");
+    const data = doc.data()!;
+    if (orderType === "customer" && Number(data.retailStock ?? 0) < line.quantity) {
+      throw new HttpsError("failed-precondition", `${data.name ?? "A product"} does not have enough stock.`);
+    }
+    const unitPrice = Number(orderType === "dealer" ? data.wholesalePrice : data.retailPrice);
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new HttpsError("failed-precondition", "Product price is invalid.");
+    total += unitPrice * line.quantity;
+    orderItems.push({productId: doc.id, name: String(data.name ?? ""), sku: String(data.sku ?? ""),
+      imageUrl: String(data.imageUrl ?? ""), unitPrice, quantity: line.quantity, lineTotal: unitPrice * line.quantity});
+  }
+  if (total <= 0) throw new HttpsError("failed-precondition", "Order total must be greater than zero.");
+  const orderRef = orders.doc();
+  await orderRef.set({
+    userId: user.uid, userEmail: user.email, orderType, items: orderItems,
+    subtotal: total, total, shippingAddress, paymentMethod: "online", paymentStatus: "pending",
+    status: "pending_payment", createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+  });
+  try {
+    const credentials = Buffer.from(`${razorpayKeyId.value()}:${razorpayKeySecret.value()}`).toString("base64");
+    const response = await fetch("https://api.razorpay.com/v1/payment_links", {
+      method: "POST",
+      headers: {"Authorization": `Basic ${credentials}`, "Content-Type": "application/json"},
+      body: JSON.stringify({
+        amount: Math.round(total * 100), currency: "INR", accept_partial: false,
+        reference_id: orderRef.id, description: `Aqua Flow ${orderType} order`,
+        customer: {name: shippingAddress.fullName, contact: shippingAddress.phone, email: user.email},
+        notify: {sms: false, email: false}, reminder_enable: false,
+        expire_by: Math.floor(Date.now() / 1000) + 1800,
+      }),
+    });
+    const paymentLink = await response.json() as {id?: string; short_url?: string; error?: {description?: string}};
+    if (!response.ok || !paymentLink.id || !paymentLink.short_url) {
+      throw new Error(paymentLink.error?.description ?? "Razorpay could not create a payment link.");
+    }
+    await orderRef.update({paymentLinkId: paymentLink.id, paymentLinkUrl: paymentLink.short_url, paymentLinkExpiresAt: new Date((Math.floor(Date.now() / 1000) + 1800) * 1000), updatedAt: FieldValue.serverTimestamp()});
+    return {success: true, orderId: orderRef.id, paymentUrl: paymentLink.short_url, total};
+  } catch (error) {
+    await orderRef.delete();
+    console.error("Razorpay payment link creation failed:", error);
+    throw new HttpsError("failed-precondition", error instanceof Error ? error.message : "Unable to start online payment.");
+  }
+});
+
+export const verifyRazorpayPayment = onCall({secrets: [razorpayKeyId, razorpayKeySecret]}, async (request) => {
+  const user = await requireRole(request, ["customer", "dealer"]);
+  const orderId = cleanText(request.data?.orderId, "Order ID");
+  const orderRef = orders.doc(orderId);
+  const orderDoc = await orderRef.get();
+  if (!orderDoc.exists || orderDoc.data()?.userId !== user.uid) throw new HttpsError("not-found", "Order not found.");
+  const order = orderDoc.data()!;
+  if (order.paymentStatus === "paid") return {success: true, status: order.status, message: "Payment already verified."};
+  if (typeof order.paymentLinkId !== "string" || !order.paymentLinkId) throw new HttpsError("failed-precondition", "Payment link is unavailable.");
+  const credentials = Buffer.from(`${razorpayKeyId.value()}:${razorpayKeySecret.value()}`).toString("base64");
+  const response = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(order.paymentLinkId)}`, {
+    headers: {"Authorization": `Basic ${credentials}`},
+  });
+  const paymentLink = await response.json() as {status?: string; amount_paid?: number; amount?: number; error?: {description?: string}};
+  if (!response.ok) throw new HttpsError("unavailable", paymentLink.error?.description ?? "Unable to verify payment with Razorpay.");
+  if (paymentLink.status !== "paid") return {success: false, status: paymentLink.status ?? "pending", message: "Payment has not been confirmed by Razorpay yet."};
+  if (Number(paymentLink.amount_paid) < Number(paymentLink.amount)) throw new HttpsError("failed-precondition", "The verified payment amount does not match the order.");
+  let finalStatus = "confirmed";
+  await adminDb.runTransaction(async (tx) => {
+    const current = await tx.get(orderRef);
+    if (!current.exists) throw new HttpsError("not-found", "Order not found.");
+    if (current.data()?.paymentStatus === "paid") return;
+    if (current.data()?.orderType === "customer") {
+      const lines = current.data()?.items as {productId: string; quantity: number}[];
+      const refs = lines.map((line) => products.doc(line.productId));
+      const docs = await Promise.all(refs.map((ref) => tx.get(ref)));
+      for (let i = 0; i < docs.length; i++) {
+        const productDoc = docs[i];
+        const line = lines[i];
+        if (!productDoc.exists || Number(productDoc.data()?.retailStock ?? 0) < line.quantity) {
+          finalStatus = "payment_review";
+          break;
+        }
+      }
+      if (finalStatus === "confirmed") {
+        for (let i = 0; i < docs.length; i++) {
+          tx.update(refs[i], {retailStock: Number(docs[i].data()?.retailStock ?? 0) - lines[i].quantity, updatedAt: FieldValue.serverTimestamp()});
+        }
+      }
+    }
+    tx.update(orderRef, {paymentStatus: "paid", status: finalStatus, paidAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+  });
+  if (finalStatus === "payment_review") {
+    const admins = await users.where("role", "==", "admin").where("status", "==", "active").get();
+    const batch = adminDb.batch();
+    for (const admin of admins.docs) batch.set(adminDb.collection("notifications").doc(), {
+      userId: admin.id, type: "payment_review", title: "Paid order needs stock review",
+      message: `Order ${orderId} was paid, but retail stock needs manual review.`,
+      relatedOrderId: orderId, isRead: false, createdAt: FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+  }
+  await users.doc(user.uid).collection("carts").doc("current").set({items: [], updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+  return {success: true, status: finalStatus, message: finalStatus === "confirmed" ? "Payment verified and order confirmed." : "Payment received. Admin will review product availability."};
 });
