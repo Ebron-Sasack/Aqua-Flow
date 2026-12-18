@@ -163,7 +163,8 @@ export default function HomeScreen() {
           </Surface>
         )}
 
-        <TouchableOpacity
+        {/* Service booking is deferred for this release. */}
+        {/* <TouchableOpacity
           activeOpacity={0.88}
           onPress={() => router.push("/service")}
           style={styles.serviceBanner}
@@ -178,7 +179,7 @@ export default function HomeScreen() {
             </Text>
           </View>
           <Text style={styles.serviceArrow}>→</Text>
-        </TouchableOpacity>
+        </TouchableOpacity> */}
 
         <Text style={styles.footerNote}>AQUA FLOW  ·  PURE WATER, PEACE OF MIND</Text>
       </ScrollView>
