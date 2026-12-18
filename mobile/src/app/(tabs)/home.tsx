@@ -64,19 +64,29 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Hello, {firstName} 👋</Text>
             <Text style={styles.locationHint}>Pure water starts here.</Text>
           </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`Open cart, ${count} items`}
-            onPress={() => router.push("/(tabs)/cart")}
-            style={styles.cartButton}
-          >
-            <Text style={styles.cartIcon}>🛒</Text>
-            {count > 0 && (
-              <View style={styles.cartBadge}>
-                <Text style={styles.cartBadgeText}>{count > 9 ? "9+" : count}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open notifications"
+              onPress={() => router.push("/notifications")}
+              style={styles.headerIconButton}
+            >
+              <Text style={styles.headerActionIcon}>🔔</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Open cart, ${count} items`}
+              onPress={() => router.push("/(tabs)/cart")}
+              style={styles.cartButton}
+            >
+              <Text style={styles.cartIcon}>🛒</Text>
+              {count > 0 && (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>{count > 9 ? "9+" : count}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.hero}>
@@ -213,6 +223,21 @@ const styles = {
     fontSize: 12,
     marginTop: 3,
   },
+  headerActions: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 10,
+  },
+  headerIconButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    ...shadow,
+  },
+  headerActionIcon: { fontSize: 19 },
   cartButton: {
     width: 46,
     height: 46,
