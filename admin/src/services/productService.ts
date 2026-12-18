@@ -16,7 +16,7 @@ const getProductsCallable = httpsCallable<void, ProductResponse>(
 );
 
 const getProductByIdCallable = httpsCallable<
-  { id: string },
+  { productId: string },
   ProductResponse
 >(functions, "getProductById");
 
@@ -26,12 +26,12 @@ const createProductCallable = httpsCallable<
 >(functions, "createProduct");
 
 const updateProductCallable = httpsCallable<
-  { id: string } & Partial<Omit<Product, "id">>,
+  { productId: string } & Partial<Omit<Product, "id">>,
   ProductResponse
 >(functions, "updateProduct");
 
 const deleteProductCallable = httpsCallable<
-  { id: string },
+  { productId: string },
   ProductResponse
 >(functions, "deleteProduct");
 
@@ -41,7 +41,7 @@ export async function getProducts(): Promise<Product[]> {
 }
 
 export async function getProductById(id: string): Promise<Product> {
-  const result = await getProductByIdCallable({ id });
+  const result = await getProductByIdCallable({ productId: id });
 
   if (!result.data.product) {
     throw new Error("Product not found.");
@@ -65,16 +65,21 @@ export async function createProduct(
 export async function updateProduct(
   id: string,
   product: Partial<Omit<Product, "id">>
-): Promise<Product> {
-  const result = await updateProductCallable({ id, ...product });
+): Promise<void> {
+  const result = await updateProductCallable({
+    productId: id,
+    ...product,
+  });
 
-  if (!result.data.product) {
-    throw new Error("Unable to update product.");
+  if (!result.data.success) {
+    throw new Error(result.data.message || "Unable to update product.");
   }
-
-  return result.data.product;
 }
 
 export async function deleteProduct(id: string): Promise<void> {
-  await deleteProductCallable({ id });
+  const result = await deleteProductCallable({ productId: id });
+
+  if (!result.data.success) {
+    throw new Error(result.data.message || "Unable to deactivate product.");
+  }
 }
