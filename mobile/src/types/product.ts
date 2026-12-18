@@ -5,7 +5,10 @@ export interface Product {
   description: string;
   retailPrice: number;
   wholesalePrice: number;
-  status: "active" | "inactive";
+  retailStock: number;
+  wholesaleOrderLimit?: number | null;
+  categoryId: string;
   category?: string;
+  status: "active" | "inactive";
   imageUrl?: string;
 }
