@@ -127,7 +127,7 @@ export default function CheckoutScreen() {
       const result = await saveAddress(shippingAddress, {
         addressId: showAddressForm ? (editingAddressId || undefined) : (selectedAddressId || undefined),
         label: addressLabel,
-        isDefault: savedAddresses.find((address) => address.id === editingAddressId)?.isDefault ?? false,
+        isDefault: savedAddresses.find((address) => address.id === editingAddressId)?.isDefault ?? savedAddresses.length === 0,
       });
       const refreshed = await getSavedAddresses();
       setSavedAddresses(refreshed);
@@ -142,9 +142,11 @@ export default function CheckoutScreen() {
   async function rememberAddress() {
     try {
       const saved = await saveAddress(shippingAddress, {
-        addressId: editingAddressId || undefined,
+        addressId: showAddressForm ? (editingAddressId || undefined) : (selectedAddressId || undefined),
         label: addressLabel,
-        isDefault: savedAddresses.length === 0,
+        isDefault: showAddressForm
+          ? (savedAddresses.find((address) => address.id === editingAddressId)?.isDefault ?? savedAddresses.length === 0)
+          : (savedAddresses.find((address) => address.id === selectedAddressId)?.isDefault ?? savedAddresses.length === 0),
       });
       const refreshed = await getSavedAddresses();
       setSavedAddresses(refreshed);
