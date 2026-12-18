@@ -17,7 +17,7 @@ export default function OrdersScreen(){
  <Text style={{color:colors.muted,marginTop:7}}>{(order.items||[]).length} product types · {order.paymentMethod?.toUpperCase()||"PAYMENT"}</Text>
  {(order.items||[]).slice(0,3).map((item:any)=><Text key={item.productId} style={{color:colors.text,fontSize:12,marginTop:5}}>{item.name} × {item.quantity}</Text>)}
  <Text style={{color:colors.blue,fontWeight:"900",fontSize:17,marginTop:10}}>₹{Number(order.total||0).toLocaleString("en-IN")}</Text>
- {order.status==="confirmed"&&<Button title={busy===order.id?"Cancelling…":"Cancel order"} onPress={()=>confirmCancel(order.id)} secondary loading={busy===order.id}/>}
+ {(order.status==="confirmed"||order.status==="pending_payment")&&<Button title={busy===order.id?"Cancelling…":"Cancel order"} onPress={()=>confirmCancel(order.id)} secondary loading={busy===order.id}/>}
  </Surface>)}</ScrollView>}
  </Screen>;
 }
