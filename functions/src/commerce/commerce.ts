@@ -197,20 +197,6 @@ export const updateOrderStatus = onCall(async (request) => {
   const status = request.data?.status as OrderStatus;
   if (!["shipped", "delivered"].includes(status)) throw new HttpsError("invalid-argument", "Admin can move confirmed orders to shipped or shipped orders to delivered.");
   const ref = orders.doc(orderId);
-  const beforeCancel = await ref.get();
-  if (!beforeCancel.exists || beforeCancel.data()?.userId !== user.uid) throw new HttpsError("not-found", "Order not found.");
-  const beforeData = beforeCancel.data()!;
-  if (beforeData.status !== "confirmed" && beforeData.status !== "pending_payment") throw new HttpsError("failed-precondition", "Orders can only be cancelled before shipment.");
-  if (beforeData.paymentLinkId && beforeData.paymentStatus !== "paid") {
-    const credentials = Buffer.from(`${razorpayKeyId.value()}:${razorpayKeySecret.value()}`).toString("base64");
-    const paymentStatusResponse = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(String(beforeData.paymentLinkId))}`, {headers: {"Authorization": `Basic ${credentials}`}});
-    const paymentLink = await paymentStatusResponse.json() as {status?: string};
-    if (!paymentStatusResponse.ok) throw new HttpsError("unavailable", "Unable to check the online payment before cancellation.");
-    if (paymentLink.status === "paid") throw new HttpsError("failed-precondition", "Payment is already completed. Verify payment before cancelling.");
-    if (paymentLink.status !== "cancelled" && paymentLink.status !== "expired") {
-      await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(String(beforeData.paymentLinkId))}/cancel`, {method: "POST", headers: {"Authorization": `Basic ${credentials}`}});
-    }
-  }
   await adminDb.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     if (!doc.exists) throw new HttpsError("not-found", "Order not found.");
@@ -228,6 +214,20 @@ export const cancelMyOrder = onCall({secrets: [razorpayKeyId, razorpayKeySecret]
   const orderId = cleanText(request.data?.orderId, "Order ID");
   const reason = typeof request.data?.reason === "string" ? request.data.reason.trim().slice(0, 300) : "";
   const ref = orders.doc(orderId);
+  const beforeCancel = await ref.get();
+  if (!beforeCancel.exists || beforeCancel.data()?.userId !== user.uid) throw new HttpsError("not-found", "Order not found.");
+  const beforeData = beforeCancel.data()!;
+  if (beforeData.status !== "confirmed" && beforeData.status !== "pending_payment") throw new HttpsError("failed-precondition", "Orders can only be cancelled before shipment.");
+  if (beforeData.paymentLinkId && beforeData.paymentStatus !== "paid") {
+    const credentials = Buffer.from(`${razorpayKeyId.value()}:${razorpayKeySecret.value()}`).toString("base64");
+    const paymentStatusResponse = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(String(beforeData.paymentLinkId))}`, {headers: {"Authorization": `Basic ${credentials}`}});
+    const paymentLink = await paymentStatusResponse.json() as {status?: string};
+    if (!paymentStatusResponse.ok) throw new HttpsError("unavailable", "Unable to check the online payment before cancellation.");
+    if (paymentLink.status === "paid") throw new HttpsError("failed-precondition", "Payment is already completed. Verify payment before cancelling.");
+    if (paymentLink.status !== "cancelled" && paymentLink.status !== "expired") {
+      await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(String(beforeData.paymentLinkId))}/cancel`, {method: "POST", headers: {"Authorization": `Basic ${credentials}`}});
+    }
+  }
   await adminDb.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     if (!doc.exists || doc.data()?.userId !== user.uid) throw new HttpsError("not-found", "Order not found.");
