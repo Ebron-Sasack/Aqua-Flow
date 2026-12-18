@@ -14,6 +14,9 @@ interface ProductInput {
   wholesalePrice: number;
   status?: "active" | "inactive";
   imageUrl?: string | null;
+  categoryId?: string | null;
+  retailStock?: number;
+  wholesaleOrderLimit?: number | null;
 }
 
 function validateProduct(data: ProductInput) {
@@ -57,6 +60,20 @@ function validateProduct(data: ProductInput) {
     !["active", "inactive"].includes(data.status)
   ) {
     throw new HttpsError("invalid-argument", "Invalid product status.");
+  }
+
+  if (data.categoryId != null && typeof data.categoryId !== "string") {
+    throw new HttpsError("invalid-argument", "Invalid category.");
+  }
+
+  if (data.retailStock !== undefined &&
+      (!Number.isInteger(data.retailStock) || data.retailStock < 0)) {
+    throw new HttpsError("invalid-argument", "Retail stock must be a non-negative whole number.");
+  }
+
+  if (data.wholesaleOrderLimit != null &&
+      (!Number.isInteger(data.wholesaleOrderLimit) || data.wholesaleOrderLimit < 1)) {
+    throw new HttpsError("invalid-argument", "Wholesale order limit must be a positive whole number.");
   }
 
   if (data.imageUrl != null) {
@@ -151,6 +168,9 @@ export const createProduct = onCall(async (request) => {
     wholesalePrice: data.wholesalePrice,
     status: data.status ?? "active",
     imageUrl: data.imageUrl?.trim() ?? "",
+    categoryId: data.categoryId?.trim() ?? "",
+    retailStock: data.retailStock ?? 0,
+    wholesaleOrderLimit: data.wholesaleOrderLimit ?? null,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   };
@@ -169,6 +189,9 @@ export const createProduct = onCall(async (request) => {
       wholesalePrice: productData.wholesalePrice,
       status: productData.status,
       imageUrl: productData.imageUrl,
+      categoryId: productData.categoryId,
+      retailStock: productData.retailStock,
+      wholesaleOrderLimit: productData.wholesaleOrderLimit,
     },
   };
 });
@@ -200,6 +223,9 @@ export const updateProduct = onCall(async (request) => {
     "wholesalePrice",
     "status",
     "imageUrl",
+    "categoryId",
+    "retailStock",
+    "wholesaleOrderLimit",
   ];
 
   const keys = Object.keys(data);
@@ -218,6 +244,9 @@ export const updateProduct = onCall(async (request) => {
     wholesalePrice: data.wholesalePrice ?? current.wholesalePrice,
     status: data.status ?? current.status,
     imageUrl: data.imageUrl ?? current.imageUrl ?? "",
+    categoryId: data.categoryId ?? current.categoryId ?? "",
+    retailStock: data.retailStock ?? current.retailStock ?? 0,
+    wholesaleOrderLimit: data.wholesaleOrderLimit ?? current.wholesaleOrderLimit ?? null,
   };
 
   validateProduct(updated);
