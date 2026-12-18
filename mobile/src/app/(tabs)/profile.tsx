@@ -25,8 +25,9 @@ export default function ProfileScreen() {
       <ProfileRow label="Account status" value={userProfile?.status || "active"} />
       <ProfileRow label="Customer ID" value={userProfile?.uid || user?.uid || "—"} />
     </Surface>
-    <Button title="Book a service" onPress={() => router.push("/service")} secondary />
-    <View style={{ height: 12 }} />
+    {userProfile?.role === "customer" && <Button title="Apply to become a dealer" onPress={() => router.push("/dealer-application")} secondary />}
+    {userProfile?.role === "customer" && <View style={{ height: 12 }} />}
+    {userProfile?.role === "dealer" && <Surface style={{ marginBottom: 16 }}><Text style={{ color: colors.blue, fontWeight: "900" }}>Wholesale account active</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 4 }}>You are viewing dealer pricing.</Text></Surface>}
     <Button title="Sign out" onPress={signOut} loading={busy} />
   </Screen>;
 }
