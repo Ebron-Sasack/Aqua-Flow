@@ -1,25 +1,43 @@
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/config/firebase";
-import { demoProducts, type Product } from "@/data/demoProducts";
+import type { Product } from "@/types/product";
 
-const demoEnabled = process.env.EXPO_PUBLIC_USE_DEMO_CATALOGUE !== "false";
+interface ProductListResponse {
+  success: boolean;
+  products: Product[];
+}
+
+interface ProductResponse {
+  success: boolean;
+  product: Product;
+}
+
+const getCustomerProductsCallable = httpsCallable<void, ProductListResponse>(
+  functions,
+  "getCustomerProducts"
+);
+
+const getCustomerProductByIdCallable = httpsCallable<
+  { productId: string },
+  ProductResponse
+>(functions, "getCustomerProductById");
 
 export async function getCustomerProducts(): Promise<Product[]> {
-  if (demoEnabled) return demoProducts;
-  const callable = httpsCallable<void, { success: boolean; products: Product[] }>(
-    functions, "getCustomerProducts"
-  );
-  const result = await callable();
-  return result.data.products.filter((item) => item.status === "active");
+  const result = await getCustomerProductsCallable();
+
+  if (!result.data.success) {
+    throw new Error("Unable to load the product catalogue.");
+  }
+
+  return result.data.products ?? [];
 }
 
-export async function getCustomerProductById(id: string): Promise<Product | undefined> {
-  if (demoEnabled) return demoProducts.find((item) => item.id === id);
-  const callable = httpsCallable<{ productId: string }, { success: boolean; product: Product }>(
-    functions, "getCustomerProductById"
-  );
-  const result = await callable({ productId: id });
+export async function getCustomerProductById(id: string): Promise<Product> {
+  const result = await getCustomerProductByIdCallable({ productId: id });
+
+  if (!result.data.success || !result.data.product) {
+    throw new Error("Product not found.");
+  }
+
   return result.data.product;
 }
-
-export const isDemoCatalogue = demoEnabled;
