@@ -546,6 +546,6 @@ export const refundCancelledOrder = onCall({secrets: [razorpayKeyId, razorpayKey
   });
   const refund = await refundResponse.json() as {id?: string; error?: {description?: string}};
   if (!refundResponse.ok || !refund.id) throw new HttpsError("failed-precondition", refund.error?.description ?? "Razorpay could not process the refund.");
-  await ref.update({refundStatus: "processed", refundId: refund.id, refundedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+  await ref.update({status: "cancelled", refundStatus: "processed", refundId: refund.id, refundedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
   return {success: true, refundId: refund.id, message: "Refund submitted to the original payment method."};
 });
