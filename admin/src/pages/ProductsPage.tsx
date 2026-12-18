@@ -99,7 +99,7 @@ export function ProductsPage() {
 
   function handleInputChange(
     event: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >
   ) {
     const { name, value } = event.target;
