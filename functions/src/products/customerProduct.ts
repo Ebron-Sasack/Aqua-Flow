@@ -3,8 +3,9 @@ import {adminDb} from "../config/firebase";
 import {requireRole} from "../middleware/auth";
 
 const productsCollection = adminDb.collection("products");
+const categoriesCollection = adminDb.collection("categories");
 
-function toCustomerProduct(id: string, data: Record<string, unknown>) {
+function toCustomerProduct(id: string, data: Record<string, unknown>, categoryName = "") {
   return {
     id,
     name: typeof data.name === "string" ? data.name : "",
@@ -15,7 +16,7 @@ function toCustomerProduct(id: string, data: Record<string, unknown>) {
     status: data.status === "active" ? "active" as const : "inactive" as const,
         retailStock: Number(data.retailStock ?? data.stockQuantity ?? 0),
         categoryId: typeof data.categoryId === "string" ? data.categoryId : "",
-    ...(typeof data.category === "string" ? {category: data.category} : {}),
+    ...(categoryName ? {category: categoryName} : typeof data.category === "string" ? {category: data.category} : {}),
     ...(typeof data.imageUrl === "string" ? {imageUrl: data.imageUrl} : {}),
   };
 }
@@ -24,10 +25,13 @@ function toCustomerProduct(id: string, data: Record<string, unknown>) {
 export const getCustomerProducts = onCall(async (request) => {
   await requireRole(request, ["customer", "dealer"]);
 
-  const snapshot = await productsCollection.limit(100).get();
+  const [snapshot, categorySnapshot] = await Promise.all([
+    productsCollection.limit(100).get(), categoriesCollection.where("status", "==", "active").get(),
+  ]);
+  const categoryNames = new Map(categorySnapshot.docs.map((doc) => [doc.id, String(doc.data().name ?? "")]));
   const products = snapshot.docs
     .filter((doc) => doc.data().status === "active")
-    .map((doc) => toCustomerProduct(doc.id, doc.data()));
+    .map((doc) => toCustomerProduct(doc.id, doc.data(), categoryNames.get(String(doc.data().categoryId ?? "")) ?? ""));
 
   return {
     success: true,
