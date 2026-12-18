@@ -247,15 +247,15 @@ export default function CheckoutScreen() {
                     marginBottom: 8,
                     borderRadius: 12,
                     borderWidth: 1.5,
-                    borderColor: selected ? colors.blue : colors.border,
-                    backgroundColor: selected ? "#EFFAFF" : "#FFFFFF",
+                    borderColor: selected ? "#159653" : colors.border,
+                    backgroundColor: selected ? "#F0FBF4" : "#FFFFFF",
                   }}
                 >
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                     <Text style={{ color: colors.navy, fontWeight: "900" }}>
                       {address.label || "Saved address"}{address.isDefault ? " · Default" : ""}
                     </Text>
-                    <Text style={{ color: selected ? colors.blue : colors.muted, fontWeight: "900" }}>
+                    <Text style={{ color: selected ? "#159653" : "#16834A", fontWeight: "900" }}>
                       {selected ? "✓ Selected" : "Select"}
                     </Text>
                   </View>
@@ -289,9 +289,9 @@ export default function CheckoutScreen() {
             <Field label="STATE *" value={state} onChangeText={setState} placeholder="State" />
             <Field label="PINCODE *" value={postalCode} onChangeText={setPostalCode} placeholder="6-digit pincode" keyboardType="number-pad" />
             <View style={{ gap: 9 }}>
-              <Button title={editingAddressId ? "Save Address Changes" : "Save Address"} onPress={() => void saveAddressChanges()} loading={busy} />
+              <TouchableOpacity onPress={() => void saveAddressChanges()} disabled={busy} style={{backgroundColor:"#16834A",borderRadius:13,paddingVertical:15,alignItems:"center",opacity:busy?0.65:1}}><Text style={{color:"#FFFFFF",fontWeight:"900",fontSize:15}}>{busy?"Saving…":editingAddressId?"Save Address Changes":"Save Address"}</Text></TouchableOpacity>
               {savedAddresses.length > 0 ? (
-                <Button title="Cancel and use selected address" onPress={cancelAddressForm} secondary />
+                <TouchableOpacity onPress={cancelAddressForm} style={{backgroundColor:"#FFF0F0",borderRadius:13,paddingVertical:15,alignItems:"center"}}><Text style={{color:"#D14343",fontWeight:"900",fontSize:15}}>Cancel</Text></TouchableOpacity>
               ) : null}
             </View>
           </Surface>
