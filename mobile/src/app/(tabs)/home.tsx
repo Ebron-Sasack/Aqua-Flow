@@ -13,13 +13,13 @@ import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import ProductCard from "@/components/ProductCard";
 import { getCustomerProducts } from "@/services/productService";
-import type { Product } from "@/data/demoProducts";
+import type { Product } from "@/types/product";
 
-const categories = [
-  { label: "Purifiers", icon: "🚰" },
-  { label: "Filters", icon: "💧" },
-  { label: "Accessories", icon: "🧰" },
-];
+const categoryIcons: Record<string, string> = {
+  Purifiers: "🚰",
+  Filters: "💧",
+  Accessories: "🧰",
+};
 
 export default function HomeScreen() {
   const { userProfile } = useAuth();
@@ -47,6 +47,7 @@ export default function HomeScreen() {
     };
   }, []);
 
+  const categories = [...new Set(products.map((product) => product.category?.trim() || "Products"))].slice(0, 3);
   const firstName = userProfile?.displayName?.trim().split(/\s+/)[0] || "there";
 
   return (
@@ -114,15 +115,15 @@ export default function HomeScreen() {
               onPress={() =>
                 router.push({
                   pathname: "/(tabs)/catalogue",
-                  params: { category: category.label },
+                  params: { category },
                 })
               }
               style={styles.categoryCard}
             >
               <View style={styles.categoryIconWrap}>
-                <Text style={styles.categoryIcon}>{category.icon}</Text>
+                <Text style={styles.categoryIcon}>{categoryIcons[category] || "💧"}</Text>
               </View>
-              <Text style={styles.categoryLabel}>{category.label}</Text>
+              <Text style={styles.categoryLabel}>{category}</Text>
               <Text style={styles.categoryArrow}>↗</Text>
             </TouchableOpacity>
           ))}
