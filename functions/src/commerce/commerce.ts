@@ -14,6 +14,23 @@ const categories = adminDb.collection("categories");
 const razorpayKeyId = defineSecret("RAZORPAY_KEY_ID");
 const razorpayKeySecret = defineSecret("RAZORPAY_KEY_SECRET");
 
+
+export async function notifyProductSubscribersBackInStock(productId: string, productName: string) {
+  const subscriptions = await adminDb.collection("productSubscriptions")
+    .where("productId", "==", productId).where("status", "==", "active").get();
+  if (subscriptions.empty) return;
+  const batch = adminDb.batch();
+  for (const sub of subscriptions.docs) {
+    batch.set(adminDb.collection("notifications").doc(), {
+      userId: sub.data().userId, type: "back_in_stock", title: "Back in stock",
+      message: `${productName} is available again.`, productId, isRead: false,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    batch.update(sub.ref, {status: "notified", notifiedAt: FieldValue.serverTimestamp()});
+  }
+  await batch.commit();
+}
+
 function cleanText(value: unknown, label: string, max = 160): string {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
     throw new HttpsError("invalid-argument", `${label} is required.`);
@@ -118,6 +135,7 @@ export const createCustomerOrder = onCall(async (request) => {
 
   const orderRef = orders.doc();
   const result = await adminDb.runTransaction(async (tx) => {
+    const outOfStockProducts: string[] = [];
     const productDocs = await Promise.all(items.map((item) => tx.get(products.doc(item.productId))));
     const orderItems = [];
     let total = 0;
@@ -137,6 +155,7 @@ export const createCustomerOrder = onCall(async (request) => {
       orderItems.push({productId: doc.id, name: String(data.name ?? ""), sku: String(data.sku ?? ""),
         imageUrl: String(data.imageUrl ?? ""), unitPrice, quantity: line.quantity, lineTotal: unitPrice * line.quantity});
       tx.update(doc.ref, {retailStock: stock - line.quantity, updatedAt: FieldValue.serverTimestamp()});
+      if (stock === line.quantity) outOfStockProducts.push(String(data.name ?? "A product"));
     }
     tx.create(orderRef, {
       userId: user.uid, userEmail: user.email, orderType: "customer", items: orderItems,
@@ -144,8 +163,18 @@ export const createCustomerOrder = onCall(async (request) => {
       status: "confirmed" satisfies OrderStatus, createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    return {total};
+    return {total, outOfStockProducts};
   });
+  if (result.outOfStockProducts.length) {
+    const admins = await users.where("role", "==", "admin").where("status", "==", "active").get();
+    const batch = adminDb.batch();
+    for (const admin of admins.docs) for (const productName of result.outOfStockProducts) {
+      batch.set(adminDb.collection("notifications").doc(), {userId: admin.id, type: "out_of_stock",
+        title: "Product out of stock", message: `${productName} has reached zero retail stock.`, isRead: false,
+        createdAt: FieldValue.serverTimestamp()});
+    }
+    await batch.commit();
+  }
   await users.doc(user.uid).collection("carts").doc("current").set({items: [], updatedAt: FieldValue.serverTimestamp()}, {merge: true});
   return {success: true, orderId: orderRef.id, total: result.total, message: "Your order is confirmed."};
 });
@@ -277,17 +306,7 @@ export const restockProduct = onCall(async (request) => {
   const productDoc = await productRef.get();
   if (!productDoc.exists) throw new HttpsError("not-found", "Product not found.");
   await productRef.update({retailStock: quantity, updatedAt: FieldValue.serverTimestamp()});
-  if (quantity > 0) {
-    const subscriptions = await adminDb.collection("productSubscriptions").where("productId", "==", productId).where("status", "==", "active").get();
-    const batch = adminDb.batch();
-    for (const sub of subscriptions.docs) {
-      batch.set(adminDb.collection("notifications").doc(), {userId: sub.data().userId, type: "back_in_stock",
-        title: "Back in stock", message: `${productDoc.data()?.name ?? "A product"} is available again.`,
-        productId, isRead: false, createdAt: FieldValue.serverTimestamp()});
-      batch.update(sub.ref, {status: "notified", notifiedAt: FieldValue.serverTimestamp()});
-    }
-    await batch.commit();
-  }
+  if (quantity > 0) await notifyProductSubscribersBackInStock(productId, String(productDoc.data()?.name ?? "A product"));
   return {success: true};
 });
 
