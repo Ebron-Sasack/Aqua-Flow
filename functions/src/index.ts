@@ -41,6 +41,11 @@ export {
 } from "./products/product";
 
 export {
+  getCustomerProducts,
+  getCustomerProductById,
+} from "./products/customerProduct";
+
+export {
   getCustomers,
   getCustomerById,
   updateCustomerStatus,
