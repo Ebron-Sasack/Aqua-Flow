@@ -111,7 +111,7 @@ export default function HomeScreen() {
         <View style={styles.categoryRow}>
           {categories.map((category) => (
             <TouchableOpacity
-              key={category.label}
+              key={category}
               onPress={() =>
                 router.push({
                   pathname: "/(tabs)/catalogue",
