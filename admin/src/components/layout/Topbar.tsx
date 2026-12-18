@@ -1,4 +1,4 @@
-import { Menu } from "lucide-react";
+import { Bell, Menu } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { ADMIN_NAVIGATION } from "../../utils/constants";
@@ -16,7 +16,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
       </div>
       <div className="flex items-center gap-3 sm:gap-5">
         <span className="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 sm:inline-flex"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Admin session active</span>
-        <Link to="/notifications" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100" aria-label="Open notifications">♧</Link>
+        <Link to="/notifications" className="rounded-xl p-2 text-slate-500 hover:bg-slate-100" aria-label="Open notifications"><Bell size={19} /></Link>
         <div className="grid h-9 w-9 place-items-center rounded-full bg-cyan-100 text-sm font-bold text-cyan-800">{(account?.displayName ?? "A").slice(0, 1).toUpperCase()}</div>
       </div>
     </header>
