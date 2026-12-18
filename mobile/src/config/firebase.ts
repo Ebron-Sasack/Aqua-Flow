@@ -1,4 +1,3 @@
-
 import { initializeApp, getApp, getApps } from "firebase/app";
 
 import {
@@ -8,9 +7,8 @@ import {
   type Auth,
 } from "firebase/auth";
 
-// Firebase 13.5.1 React Native runtime export.
-// Its React Native export is missing from the TypeScript declarations.
-// @ts-expect-error React Native conditional export
+// React Native Firebase persistence.
+ // @ts-expect-error React Native conditional export
 import { getReactNativePersistence } from "firebase/auth";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -30,7 +28,8 @@ const firebaseConfig = {
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
   projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
   storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  messagingSenderId:
+    process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
@@ -55,7 +54,9 @@ const USE_FIREBASE_EMULATOR =
   process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATOR === "true";
 
 if (USE_FIREBASE_EMULATOR) {
-  const EMULATOR_HOST = "192.168.0.101";
+  const EMULATOR_HOST =
+    process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST ||
+    "192.168.0.101";
 
   connectAuthEmulator(
     auth,
@@ -63,11 +64,21 @@ if (USE_FIREBASE_EMULATOR) {
     { disableWarnings: true }
   );
 
-  connectFirestoreEmulator(db, EMULATOR_HOST, 8080);
+  connectFirestoreEmulator(
+    db,
+    EMULATOR_HOST,
+    8080
+  );
 
-  connectFunctionsEmulator(functions, EMULATOR_HOST, 5001);
+  connectFunctionsEmulator(
+    functions,
+    EMULATOR_HOST,
+    5001
+  );
 
-  console.log("Connected to Firebase Local Emulators");
+  console.log(
+    `Connected to Firebase Local Emulators: ${EMULATOR_HOST}`
+  );
 }
 
 export { app, auth, db, functions };
