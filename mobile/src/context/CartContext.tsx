@@ -1,51 +1,92 @@
-import React, { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import React, {createContext, useContext, useEffect, useMemo, useState, type ReactNode} from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Product } from "@/types/product";
+import {useAuth} from "@/context/AuthContext";
+import {getCloudCart, saveCloudCart} from "@/services/cartService";
+import {getCustomerProducts} from "@/services/productService";
+import type {Product} from "@/types/product";
 
-export interface CartItem { product: Product; quantity: number; }
+export interface CartItem {product: Product; quantity: number}
 interface CartContextValue {
   items: CartItem[];
   count: number;
   subtotal: number;
+  itemsLoading: boolean;
   add: (product: Product) => void;
   remove: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
   clear: () => void;
 }
 const CartContext = createContext<CartContextValue | undefined>(undefined);
-const STORAGE_KEY = "@aqua-flow/cart-v1";
+const storageKey = (uid: string) => `@aqua-flow/cart-v2:${uid}`;
 
-export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (raw) setItems(JSON.parse(raw) as CartItem[]);
-    }).catch(console.warn).finally(() => setHydrated(true));
-  }, []);
-  useEffect(() => {
-    if (hydrated) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(items)).catch(console.warn);
-  }, [items, hydrated]);
-  const value = useMemo<CartContextValue>(() => ({
+export function CartProvider({children}:{children:ReactNode}) {
+  const {user,userProfile} = useAuth();
+  const uid = user?.uid ?? null;
+  const role = userProfile?.role ?? "customer";
+  const [items,setItems] = useState<CartItem[]>([]);
+  const [loadedUid,setLoadedUid] = useState<string|null>(null);
+  const [itemsLoading,setItemsLoading] = useState(false);
+
+  // Each account has its own local cart. The cloud cart is the cross-device source of truth.
+  useEffect(()=>{
+    let active=true;
+    if(!uid){setItems([]);setLoadedUid(null);setItemsLoading(false);return;}
+    setItems([]);setLoadedUid(null);setItemsLoading(true);
+    (async()=>{
+      let local:CartItem[]=[];
+      try {
+        const raw=await AsyncStorage.getItem(storageKey(uid));
+        if(raw) local=JSON.parse(raw) as CartItem[];
+      } catch(error){console.warn("Unable to read local cart",error);}
+      if(!active)return;
+      try {
+        const cloud=await getCloudCart();
+        if(cloud.length){
+          const catalogue=await getCustomerProducts();
+          const byId=new Map(catalogue.map(product=>[product.id,product]));
+          const restored=cloud.flatMap(line=>{
+            const product=byId.get(line.productId);
+            return product&&Number.isInteger(line.quantity)&&line.quantity>0?[{product,quantity:line.quantity}]:[];
+          });
+          if(active)setItems(restored);
+        } else {
+          if(active)setItems(local);
+          if(local.length) await saveCloudCart(local.map(line=>({productId:line.product.id,quantity:line.quantity})));
+        }
+      } catch(error) {
+        console.warn("Cloud cart unavailable; using this account's local cart",error);
+        if(active)setItems(local);
+      }
+      if(active){setLoadedUid(uid);setItemsLoading(false);}
+    })();
+    return ()=>{active=false;};
+  },[uid]);
+
+  useEffect(()=>{
+    if(!uid||loadedUid!==uid)return;
+    const payload=items.map(line=>({productId:line.product.id,quantity:line.quantity}));
+    AsyncStorage.setItem(storageKey(uid),JSON.stringify(items)).catch(error=>console.warn("Unable to save local cart",error));
+    const timer=setTimeout(()=>{saveCloudCart(payload).catch(error=>console.warn("Unable to sync cloud cart",error));},450);
+    return ()=>clearTimeout(timer);
+  },[items,uid,loadedUid]);
+
+  const value=useMemo<CartContextValue>(()=>({
     items,
-    count: items.reduce((sum, item) => sum + item.quantity, 0),
-    subtotal: items.reduce((sum, item) => sum + item.product.retailPrice * item.quantity, 0),
-    add: (product) => setItems((current) => {
-      const found = current.find((item) => item.product.id === product.id);
-      return found
-        ? current.map((item) => item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
-        : [...current, { product, quantity: 1 }];
+    count:items.reduce((sum,line)=>sum+line.quantity,0),
+    subtotal:items.reduce((sum,line)=>sum+(role==="dealer"?line.product.wholesalePrice:line.product.retailPrice)*line.quantity,0),
+    itemsLoading,
+    add:(product)=>setItems(current=>{
+      const found=current.find(line=>line.product.id===product.id);
+      return found?current.map(line=>line.product.id===product.id?{...line,quantity:line.quantity+1}:line):[...current,{product,quantity:1}];
     }),
-    remove: (id) => setItems((current) => current.filter((item) => item.product.id !== id)),
-    setQuantity: (id, quantity) => setItems((current) => quantity <= 0
-      ? current.filter((item) => item.product.id !== id)
-      : current.map((item) => item.product.id === id ? { ...item, quantity } : item)),
-    clear: () => setItems([]),
-  }), [items]);
+    remove:(id)=>setItems(current=>current.filter(line=>line.product.id!==id)),
+    setQuantity:(id,quantity)=>setItems(current=>quantity<=0?current.filter(line=>line.product.id!==id):current.map(line=>line.product.id===id?{...line,quantity}:line)),
+    clear:()=>setItems([]),
+  }),[items,itemsLoading,role]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
-export function useCart() {
-  const value = useContext(CartContext);
-  if (!value) throw new Error("useCart must be used inside CartProvider");
-  return value;
+export function useCart(){
+ const value=useContext(CartContext);
+ if(!value)throw new Error("useCart must be used inside CartProvider");
+ return value;
 }
