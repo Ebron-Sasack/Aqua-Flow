@@ -43,22 +43,44 @@ export default function CatalogueScreen() {
     `${product.name} ${product.description} ${product.sku}`.toLowerCase().includes(query.toLowerCase())
   ), [category, query, products]);
 
-  return <Screen>
-    <Heading title="Shop products" subtitle="Find the right products for cleaner, better-tasting water." />
-    <TextInput value={query} onChangeText={setQuery} placeholder="Search products..." placeholderTextColor="#93A1AE" style={{ backgroundColor: "#fff", borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 13 }} />
-    {!loading && !error && categories.length > 1 && (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 43, marginBottom: 14 }}>
-        {categories.map((item) => <TouchableOpacity key={item} onPress={() => setCategory(item)} style={{ backgroundColor: category === item ? colors.blue : "#fff", borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10, marginRight: 8 }}>
-          <Text style={{ color: category === item ? "#fff" : colors.text, fontWeight: "800", fontSize: 11 }}>{item}</Text>
-        </TouchableOpacity>)}
+  return (
+    <Screen>
+      <ScrollView
+        style={{ flex:  1 }}
+        contentContainerStyle={{ paddingBottom: 28 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Heading title="Shop products" subtitle="Find the right products for cleaner, better-tasting water." />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search products..."
+          placeholderTextColor="#93A1AE"
+          style={{ backgroundColor: "#fff", borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 13 }}
+        />
+        {!loading && !error && categories.length > 1 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 43, marginBottom: 14 }}>
+            {categories.map((item) => (
+              <TouchableOpacity key={item} onPress={() => setCategory(item)} style={{ backgroundColor: category === item ? colors.blue : "#fff", borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10, marginRight: 8 }}>
+                <Text style={{ color: category === item ? "#fff" : colors.text, fontWeight: "800", fontSize: 11 }}>{item}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
+        {loading ? (
+          <View style={{ paddingVertical: 28, alignItems: "center" }}>
+            <ActivityIndicator color={colors.blue} />
+          </View>
+        ) : error ? (
+          <Text style={{ color: colors.red, textAlign: "center", padding: 20 }}>{error}</Text>
+        ) : (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
+            {filtered.map((product) => <ProductCard key={product.id} product={product} onAdd={add} />)}
+            {!filtered.length && <Text style={{ width: "100%", textAlign: "center", color: colors.muted, padding: 30 }}>No products match your search.</Text>}
+          </View>
+        )}
       </ScrollView>
-    )}
-    {loading ? <ActivityIndicator color={colors.blue} /> : error ? <Text style={{ color: colors.red, textAlign: "center", padding: 20 }}>{error}</Text> :
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
-          {filtered.map((product) => <ProductCard key={product.id} product={product} onAdd={add} />)}
-        </View>
-        {!filtered.length && <Text style={{ textAlign: "center", color: colors.muted, padding: 30 }}>No products match your search.</Text>}
-      </ScrollView>}
-  </Screen>;
+    </Screen>
+  );
 }
