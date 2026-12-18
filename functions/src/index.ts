@@ -71,4 +71,7 @@ export {
   getDashboardSummary,
   createRazorpayPaymentLink,
   verifyRazorpayPayment,
+  getMyAddresses,
+  saveMyAddress,
+  deleteMyAddress,
 } from "./commerce/commerce";
