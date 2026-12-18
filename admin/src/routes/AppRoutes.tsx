@@ -5,6 +5,7 @@ import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { LoginPage } from "../pages/LoginPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { ProductsPage } from "../pages/ProductsPage";
+import { CategoriesPage } from "../pages/CategoriesPage";
 import { OrdersPage } from "../pages/OrdersPage";
 import { CustomersPage } from "../pages/CustomersPage";
 import { DealersPage } from "../pages/DealersPage";
@@ -25,6 +26,7 @@ export function AppRoutes() {
     <Route element={<ProtectedLayout />}>
       <Route index element={<DashboardPage />} />
       <Route path="/products" element={<ProductsPage />} />
+      <Route path="/categories" element={<CategoriesPage />} />
       <Route path="/orders" element={<OrdersPage />} />
       <Route path="/customers" element={<CustomersPage />} />
       <Route path="/dealers" element={<DealersPage />} />
