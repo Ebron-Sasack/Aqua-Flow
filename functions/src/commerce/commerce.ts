@@ -273,3 +273,27 @@ export const restockProduct = onCall(async (request) => {
   }
   return {success: true};
 });
+
+
+export const getDashboardSummary = onCall(async (request) => {
+  await requireRole(request, ["admin"]);
+  const [ordersCount, customersCount, dealersCount, productsCount, pendingApplicationsCount, outOfStockCount] = await Promise.all([
+    orders.count().get(),
+    users.where("role", "==", "customer").count().get(),
+    users.where("role", "==", "dealer").count().get(),
+    products.where("status", "==", "active").count().get(),
+    adminDb.collection("dealerApplications").where("status", "==", "pending").count().get(),
+    products.where("status", "==", "active").where("retailStock", "<=", 0).count().get(),
+  ]);
+  return {
+    success: true,
+    summary: {
+      totalOrders: ordersCount.data().count,
+      customers: customersCount.data().count,
+      dealers: dealersCount.data().count,
+      activeProducts: productsCount.data().count,
+      pendingDealerApplications: pendingApplicationsCount.data().count,
+      outOfStockProducts: outOfStockCount.data().count,
+    },
+  };
+});
