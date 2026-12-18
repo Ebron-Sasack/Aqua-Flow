@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from "react";
 import {ActivityIndicator,Alert,Image,ScrollView,Text,TouchableOpacity,View} from "react-native";
 import {router,useLocalSearchParams} from "expo-router";
-import {Button,Screen,Surface} from "@/components/ui";
+import {Screen,Surface} from "@/components/ui";
 import {getCustomerProductById} from "@/services/productService";
 import {notifyMe} from "@/services/availabilityService";
 import type {Product} from "@/types/product";
