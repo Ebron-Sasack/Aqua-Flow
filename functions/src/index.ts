@@ -31,3 +31,10 @@ export const getMyAccount = onCall(async (request) => {
     );
   }
 });
+export {
+  getProducts,
+  getProductById,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+} from "./products/product";
