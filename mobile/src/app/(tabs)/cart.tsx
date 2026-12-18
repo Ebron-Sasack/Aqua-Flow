@@ -4,9 +4,12 @@ import { router } from "expo-router";
 import { Button, EmptyState, Heading, Screen, Surface } from "@/components/ui";
 import { useCart } from "@/context/CartContext";
 import { colors } from "@/theme";
+import { useAuth } from "@/context/AuthContext";
 
 export default function CartScreen() {
   const { items, subtotal, setQuantity, remove } = useCart();
+  const { userProfile } = useAuth();
+  const dealer = userProfile?.role === "dealer";
   return <Screen>
     <Heading title="Your cart" subtitle={`${items.length} product type${items.length === 1 ? "" : "s"} in your cart`} />
     {!items.length ? <EmptyState icon="🛒" title="Your cart is empty" detail="Browse the catalogue and add products you need." /> :
@@ -19,7 +22,8 @@ export default function CartScreen() {
           </View>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={{ color: colors.navy, fontWeight: "900" }}>{product.name}</Text>
-            <Text style={{ color: colors.blue, fontWeight: "900", marginTop: 4 }}>₹{(product.retailPrice * quantity).toLocaleString("en-IN")}</Text>
+            <Text style={{ color: colors.muted, fontSize: 10, marginTop: 3 }}>{dealer ? "Wholesale price" : `${product.retailStock ?? 0} in stock`}</Text>
+            <Text style={{ color: colors.blue, fontWeight: "900", marginTop: 4 }}>₹{((dealer ? product.wholesalePrice : product.retailPrice) * quantity).toLocaleString("en-IN")}</Text>
             <View style={{ flexDirection: "row", alignItems: "center", marginTop: 7 }}>
               <TouchableOpacity onPress={() => setQuantity(product.id, quantity - 1)} style={qty}><Text style={qtyText}>−</Text></TouchableOpacity>
               <Text style={{ marginHorizontal: 13, color: colors.navy, fontWeight: "800" }}>{quantity}</Text>
