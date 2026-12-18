@@ -8,7 +8,7 @@ export interface AdminOrder {
   orderType: "customer" | "dealer";
   items: {productId: string; name: string; sku: string; quantity: number; unitPrice: number; lineTotal: number}[];
   total: number;
-  status: "confirmed" | "shipped" | "delivered" | "cancelled";
+  status: "pending_payment" | "payment_review" | "confirmed" | "shipped" | "delivered" | "cancelled";
   paymentMethod: "cod" | "online";
   paymentStatus: string;
   refundStatus?: string;
