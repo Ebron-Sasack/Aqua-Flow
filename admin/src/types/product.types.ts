@@ -5,6 +5,9 @@ export interface Product {
   description: string;
   retailPrice: number;
   wholesalePrice: number;
+  retailStock: number;
+  wholesaleOrderLimit?: number | null;
+  categoryId: string;
   status: "active" | "inactive";
   imageUrl?: string;
 }
