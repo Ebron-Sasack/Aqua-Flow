@@ -68,4 +68,5 @@ export {
   reviewDealerApplication,
   subscribeToProduct,
   restockProduct,
+  getDashboardSummary,
 } from "./commerce/commerce";
