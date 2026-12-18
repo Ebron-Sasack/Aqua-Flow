@@ -4,7 +4,7 @@ import {requireRole} from "../middleware/auth";
 
 const productsCollection = adminDb.collection("products");
 
-function toCustomerProduct(id: string, data: FirebaseFirestore.DocumentData) {
+function toCustomerProduct(id: string, data: Record<string, unknown>) {
   return {
     id,
     name: typeof data.name === "string" ? data.name : "",
@@ -13,8 +13,8 @@ function toCustomerProduct(id: string, data: FirebaseFirestore.DocumentData) {
     retailPrice: Number(data.retailPrice ?? 0),
     wholesalePrice: Number(data.wholesalePrice ?? 0),
     status: data.status === "active" ? "active" as const : "inactive" as const,
-    category: typeof data.category === "string" ? data.category : undefined,
-    imageUrl: typeof data.imageUrl === "string" ? data.imageUrl : undefined,
+    ...(typeof data.category === "string" ? {category: data.category} : {}),
+    ...(typeof data.imageUrl === "string" ? {imageUrl: data.imageUrl} : {}),
   };
 }
 
