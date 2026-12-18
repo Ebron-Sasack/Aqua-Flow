@@ -1,9 +1,9 @@
 
-import {setGlobalOptions} from "firebase-functions";
-import {onCall, HttpsError} from "firebase-functions/v2/https";
-import {requireAuth} from "./middleware/auth";
+import { setGlobalOptions } from "firebase-functions";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { requireAuth } from "./middleware/auth";
 
-setGlobalOptions({maxInstances: 5});
+setGlobalOptions({ maxInstances: 5 });
 
 // Verify the authenticated user's account and role.
 export const getMyAccount = onCall(async (request) => {
@@ -17,8 +17,8 @@ export const getMyAccount = onCall(async (request) => {
         uid: user.uid,
         email: user.email,
         role: user.role,
-        status: user.status
-      }
+        status: user.status,
+      },
     };
   } catch (error) {
     if (error instanceof HttpsError) {
@@ -31,6 +31,7 @@ export const getMyAccount = onCall(async (request) => {
     );
   }
 });
+
 export {
   getProducts,
   getProductById,
@@ -38,3 +39,9 @@ export {
   updateProduct,
   deleteProduct,
 } from "./products/product";
+
+export {
+  getCustomers,
+  getCustomerById,
+  updateCustomerStatus,
+} from "./customers/customer";
