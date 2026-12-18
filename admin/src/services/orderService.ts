@@ -11,6 +11,7 @@ export interface AdminOrder {
   status: "confirmed" | "shipped" | "delivered" | "cancelled";
   paymentMethod: "cod" | "online";
   paymentStatus: string;
+  refundStatus?: string;
   shippingAddress?: {fullName: string; phone: string; line1: string; line2?: string; city: string; state: string; postalCode: string};
   createdAt?: unknown;
 }
