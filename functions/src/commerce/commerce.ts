@@ -45,7 +45,7 @@ export const getMyCart = onCall(async (request) => {
 
 export const saveMyCart = onCall(async (request) => {
   const user = await requireRole(request, ["customer", "dealer"]);
-  const items = request.data?.items == null ? [] : parseCartItems(request.data.items);
+  const items = request.data?.items == null || (Array.isArray(request.data.items) && request.data.items.length === 0) ? [] : parseCartItems(request.data.items);
   await users.doc(user.uid).collection("carts").doc("current").set({
     items, updatedAt: FieldValue.serverTimestamp(),
   }, {merge: true});
