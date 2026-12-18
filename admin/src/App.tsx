@@ -1,11 +1,8 @@
 
 import { useState } from "react";
-import {
-  signInWithEmailAndPassword,
-  signOut,
-} from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "./config/firebase";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { auth } from "./config/firebase";
+import { getMyAccount } from "./services/accountService";
 
 function App() {
   const [email, setEmail] = useState("");
@@ -21,36 +18,28 @@ function App() {
       setLoading(true);
       setMessage("");
 
-      const credential = await signInWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
+      await signInWithEmailAndPassword(auth, email.trim(), password);
 
-      const user = credential.user;
+      const response = await getMyAccount();
 
-      const userRef = doc(db, "users", user.uid);
-      const userSnapshot = await getDoc(userRef);
-
-      if (!userSnapshot.exists()) {
-        await signOut(auth);
-        throw new Error("Admin profile not found.");
-      }
-
-      const profile = userSnapshot.data();
-
-      if (profile.role !== "admin" || profile.status !== "active") {
-        await signOut(auth);
+      if (
+        !response.success ||
+        response.account.role !== "admin" ||
+        response.account.status !== "active"
+      ) {
         throw new Error("Access denied. Admin privileges required.");
       }
 
       setAdmin(true);
       setMessage("Welcome to Aqua Flow Admin!");
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Login failed.";
+      await signOut(auth);
+      setAdmin(false);
 
-      setMessage(errorMessage);
+      setMessage(
+        error instanceof Error ? error.message : "Login failed."
+      );
+
       console.error("Admin login error:", error);
     } finally {
       setLoading(false);
@@ -97,7 +86,7 @@ function App() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
+              placeholder="Enter admin password"
               required
             />
 

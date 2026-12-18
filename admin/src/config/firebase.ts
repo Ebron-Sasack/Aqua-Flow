@@ -1,7 +1,19 @@
 
 import { initializeApp, getApp, getApps } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+
+import {
+  getAuth,
+  connectAuthEmulator,
+} from "firebase/auth";
+
+import {
+  getFirestore,
+} from "firebase/firestore";
+
+import {
+  getFunctions,
+  connectFunctionsEmulator,
+} from "firebase/functions";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -18,5 +30,27 @@ const app = getApps().length === 0
 
 const auth = getAuth(app);
 const db = getFirestore(app);
+const functions = getFunctions(app);
 
-export { app, auth, db };
+const USE_FIREBASE_EMULATOR =
+  import.meta.env.VITE_USE_FIREBASE_EMULATOR === "true";
+
+if (USE_FIREBASE_EMULATOR) {
+  const EMULATOR_HOST = "127.0.0.1";
+
+  connectAuthEmulator(
+    auth,
+    `http://${EMULATOR_HOST}:9099`,
+    { disableWarnings: true }
+  );
+
+  connectFunctionsEmulator(
+    functions,
+    EMULATOR_HOST,
+    5001
+  );
+
+  console.log("Admin connected to Firebase Emulators");
+}
+
+export { app, auth, db, functions };
