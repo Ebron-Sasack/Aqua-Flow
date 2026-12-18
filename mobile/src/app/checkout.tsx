@@ -10,7 +10,9 @@ import { useAuth } from "@/context/AuthContext";
 import { colors } from "@/theme";
 
 export default function CheckoutScreen() {
-  const { items, subtotal, clear } = useCart();
+  const { items, subtotal, clear, checkoutItems, checkoutSubtotal, clearCheckout } = useCart();
+  const orderItems = checkoutItems ?? items;
+  const orderSubtotal = checkoutItems ? checkoutSubtotal : subtotal;
   const { userProfile } = useAuth();
   const dealer = userProfile?.role === "dealer";
 
@@ -24,6 +26,7 @@ export default function CheckoutScreen() {
   const [addressLabel, setAddressLabel] = useState("Home");
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState("");
+  const [editingAddressId, setEditingAddressId] = useState("");
   const [showAddressForm, setShowAddressForm] = useState(true);
   const [addressesLoading, setAddressesLoading] = useState(true);
 
@@ -58,6 +61,7 @@ export default function CheckoutScreen() {
 
   function selectAddress(address: SavedAddress) {
     setSelectedAddressId(address.id);
+    setEditingAddressId("");
     setAddressLabel(address.label || "Saved address");
     setFullName(address.fullName);
     setPhone(address.phone);
@@ -70,7 +74,7 @@ export default function CheckoutScreen() {
   }
 
   function startNewAddress() {
-    setSelectedAddressId("");
+    setEditingAddressId("");
     setAddressLabel("Home");
     setFullName(userProfile?.displayName || "");
     setPhone("");
@@ -84,20 +88,61 @@ export default function CheckoutScreen() {
 
   const shippingAddress: ShippingAddress = { fullName, phone, line1, line2, city, state, postalCode };
 
-  function validate() {
-    if (!items.length) return "Your cart is empty.";
-    if (!fullName.trim() || !phone.trim() || !line1.trim() || !city.trim() || !state.trim() || !postalCode.trim()) {
-      return "Complete all required delivery address fields.";
-    }
+  function validateAddress() {
+    if (!fullName.trim() || !phone.trim() || !line1.trim() || !city.trim() || !state.trim() || !postalCode.trim()) return "Complete all required delivery address fields.";
     if (!/^[6-9]\d{9}$/.test(phone.trim())) return "Enter a valid 10-digit Indian mobile number.";
     if (!/^\d{6}$/.test(postalCode.trim())) return "Enter a valid 6-digit PIN code.";
     return "";
   }
 
+  function validate() {
+    if (!orderItems.length) return "Your cart is empty.";
+    return validateAddress();
+  }
+
+  function editAddress(address: SavedAddress) {
+    setEditingAddressId(address.id);
+    setAddressLabel(address.label || "Home");
+    setFullName(address.fullName);
+    setPhone(address.phone);
+    setLine1(address.line1);
+    setLine2(address.line2 || "");
+    setCity(address.city);
+    setState(address.state);
+    setPostalCode(address.postalCode);
+    setShowAddressForm(true);
+  }
+
+  function cancelAddressForm() {
+    const previous = savedAddresses.find((address) => address.id === selectedAddressId);
+    if (previous) selectAddress(previous);
+    else { setEditingAddressId(""); setShowAddressForm(false); }
+  }
+
+  async function saveAddressChanges() {
+    const issue = validateAddress();
+    if (issue) return Alert.alert("Check your address", issue);
+    try {
+      setBusy(true);
+      const result = await saveAddress(shippingAddress, {
+        addressId: editingAddressId || undefined,
+        label: addressLabel,
+        isDefault: savedAddresses.find((address) => address.id === editingAddressId)?.isDefault ?? false,
+      });
+      const refreshed = await getSavedAddresses();
+      setSavedAddresses(refreshed);
+      const saved = refreshed.find((address) => address.id === result.addressId);
+      if (saved) selectAddress(saved);
+      Alert.alert("Address saved", "Your saved address has been updated.");
+    } catch (error) {
+      Alert.alert("Unable to save address", error instanceof Error ? error.message : "Please try again.");
+    } finally { setBusy(false); }
+  }
+
   async function rememberAddress() {
     try {
       const saved = await saveAddress(shippingAddress, {
-        addressId: selectedAddressId || undefined,
+        addressId: editingAddressId || undefined,
         label: addressLabel,
         isDefault: savedAddresses.length === 0,
       });
@@ -121,18 +166,18 @@ export default function CheckoutScreen() {
       setBusy(true);
       if (paymentMethod === "cod") {
         const result = await createCustomerOrder({
-          items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+          items: orderItems.map(({ product, quantity }) => ({ productId: product.id, quantity })),
           shippingAddress,
           paymentMethod: "cod",
         });
         await rememberAddress();
-        clear();
+        if (checkoutItems) clearCheckout(); else clear();
         Alert.alert("Order confirmed", result.message || `Order ID: ${result.orderId}`, [
           { text: "View orders", onPress: () => router.replace("/(tabs)/orders") },
         ]);
       } else {
         const result = await createPaymentLink(
-          items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+          orderItems.map(({ product, quantity }) => ({ productId: product.id, quantity })),
           shippingAddress,
         );
         setPendingOrderId(result.orderId);
@@ -156,7 +201,7 @@ export default function CheckoutScreen() {
       const result = await verifyPayment(pendingOrderId);
       if (result.success) {
         await rememberAddress();
-        clear();
+        if (checkoutItems) clearCheckout(); else clear();
         setPendingOrderId("");
         Alert.alert("Payment verified", result.message, [
           { text: "View orders", onPress: () => router.replace("/(tabs)/orders") },
@@ -218,6 +263,9 @@ export default function CheckoutScreen() {
                   <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>
                     {address.line1}{address.line2 ? `, ${address.line2}` : ""}, {address.city}, {address.state} · {address.postalCode}
                   </Text>
+                  <TouchableOpacity onPress={() => editAddress(address)} style={{ alignSelf: "flex-start", marginTop: 9, paddingVertical: 5 }}>
+                    <Text style={{ color: colors.blue, fontSize: 11, fontWeight: "900" }}>Edit address</Text>
+                  </TouchableOpacity>
                 </TouchableOpacity>
               );
             })}
@@ -238,13 +286,12 @@ export default function CheckoutScreen() {
             <Field label="CITY *" value={city} onChangeText={setCity} placeholder="City" />
             <Field label="STATE *" value={state} onChangeText={setState} placeholder="State" />
             <Field label="PINCODE *" value={postalCode} onChangeText={setPostalCode} placeholder="6-digit pincode" keyboardType="number-pad" />
-            {savedAddresses.length > 0 ? (
-              <Button title="Cancel and use selected address" onPress={() => {
-                const selected = savedAddresses.find((address) => address.id === selectedAddressId);
-                if (selected) selectAddress(selected);
-                else setShowAddressForm(false);
-              }} secondary />
-            ) : null}
+            <View style={{ gap: 9 }}>
+              <Button title={editingAddressId ? "Save Address Changes" : "Save Address"} onPress={() => void saveAddressChanges()} loading={busy} />
+              {savedAddresses.length > 0 ? (
+                <Button title="Cancel and use selected address" onPress={cancelAddressForm} secondary />
+              ) : null}
+            </View>
           </Surface>
         ) : (
           <Surface style={{ marginBottom: 16 }}>
@@ -321,7 +368,7 @@ export default function CheckoutScreen() {
         <Surface style={{ marginBottom: 16 }}>
           <Text style={{ color: colors.muted }}>Cart subtotal</Text>
           <Text style={{ color: colors.navy, fontSize: 22, fontWeight: "900", marginTop: 5 }}>
-            ₹{subtotal.toLocaleString("en-IN")}
+            ₹{orderSubtotal.toLocaleString("en-IN")}
           </Text>
           <Text style={{ color: colors.muted, fontSize: 10, marginTop: 5 }}>
             Final price and stock are verified by the server.
