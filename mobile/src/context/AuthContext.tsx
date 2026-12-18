@@ -50,6 +50,21 @@ const AuthContext = createContext<AuthContextType | undefined>(
   undefined
 );
 
+// Identify Firebase authentication errors caused by invalid sessions.
+function isInvalidAuthSession(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return false;
+  }
+
+  const code = String(error.code);
+
+  return (
+    code === "auth/invalid-refresh-token" ||
+    code === "auth/user-token-expired" ||
+    code === "auth/invalid-user-token"
+  );
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -58,32 +73,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Monitor Firebase authentication state.
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setUser(firebaseUser);
+      setUserProfile(null);
+
+      if (!firebaseUser) {
+        setLoading(false);
+        return;
+      }
+
       try {
-        setUser(firebaseUser);
-        setUserProfile(null);
+        // Verify the authenticated account through Cloud Functions.
+        const response = await getMyAccount();
 
-        if (firebaseUser) {
-          // Verify account through Firebase Cloud Function.
-          const response = await getMyAccount();
+        if (!response.success) {
+          throw new Error("Account verification failed.");
+        }
 
-          if (!response.success) {
-            throw new Error("Account verification failed.");
+        const profile: UserProfile = {
+          uid: response.account.uid,
+          email: response.account.email,
+          displayName: firebaseUser.displayName ?? "",
+          role: response.account.role,
+          status: response.account.status as UserProfile["status"],
+        };
+
+        setUserProfile(profile);
+      } catch (error) {
+        if (isInvalidAuthSession(error)) {
+          console.warn(
+            "Invalid Firebase session detected. Clearing old session."
+          );
+
+          try {
+            // Clear the invalid persisted Firebase session.
+            await signOut(auth);
+          } catch (signOutError) {
+            console.error("Unable to clear invalid session:", signOutError);
           }
 
-          // Use backend-verified account information.
-          const profile: UserProfile = {
-            uid: response.account.uid,
-            email: response.account.email,
-            displayName: firebaseUser.displayName ?? "",
-            role: response.account.role,
-            status: response.account.status as UserProfile["status"],
-          };
-
-          setUserProfile(profile);
+          setUser(null);
+          setUserProfile(null);
+        } else {
+          console.error("Auth state verification error:", error);
+          setUserProfile(null);
         }
-      } catch (error) {
-        console.error("Auth state verification error:", error);
-        setUserProfile(null);
       } finally {
         setLoading(false);
       }
