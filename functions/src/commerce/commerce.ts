@@ -501,3 +501,20 @@ export const deleteMyAddress = onCall(async (request) => {
   await users.doc(user.uid).collection("addresses").doc(addressId).delete();
   return {success: true};
 });
+
+
+export const getMyNotifications = onCall(async (request) => {
+  const user = await requireRole(request, ["customer", "dealer", "admin"]);
+  const snapshot = await adminDb.collection("notifications").where("userId", "==", user.uid).orderBy("createdAt", "desc").limit(100).get();
+  return {success: true, notifications: snapshot.docs.map((doc) => ({id: doc.id, ...doc.data()}))};
+});
+
+export const markNotificationRead = onCall(async (request) => {
+  const user = await requireRole(request, ["customer", "dealer", "admin"]);
+  const notificationId = cleanText(request.data?.notificationId, "Notification ID");
+  const ref = adminDb.collection("notifications").doc(notificationId);
+  const doc = await ref.get();
+  if (!doc.exists || doc.data()?.userId !== user.uid) throw new HttpsError("not-found", "Notification not found.");
+  await ref.update({isRead: true, readAt: FieldValue.serverTimestamp()});
+  return {success: true};
+});
