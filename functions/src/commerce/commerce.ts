@@ -518,3 +518,34 @@ export const markNotificationRead = onCall(async (request) => {
   await ref.update({isRead: true, readAt: FieldValue.serverTimestamp()});
   return {success: true};
 });
+
+
+export const refundCancelledOrder = onCall({secrets: [razorpayKeyId, razorpayKeySecret]}, async (request) => {
+  await requireRole(request, ["admin"]);
+  const orderId = cleanText(request.data?.orderId, "Order ID");
+  const ref = orders.doc(orderId);
+  const doc = await ref.get();
+  if (!doc.exists) throw new HttpsError("not-found", "Order not found.");
+  const order = doc.data()!;
+  if (order.status !== "cancelled" || order.paymentStatus !== "paid" || order.paymentMethod !== "online") {
+    throw new HttpsError("failed-precondition", "Only cancelled, paid online orders can be refunded.");
+  }
+  if (order.refundStatus === "processed") return {success: true, message: "Refund has already been processed."};
+  if (typeof order.paymentLinkId !== "string") throw new HttpsError("failed-precondition", "Payment link reference is missing.");
+  const credentials = Buffer.from(`${razorpayKeyId.value()}:${razorpayKeySecret.value()}`).toString("base64");
+  const paymentsResponse = await fetch(`https://api.razorpay.com/v1/payment_links/${encodeURIComponent(order.paymentLinkId)}/payments`, {
+    headers: {"Authorization": `Basic ${credentials}`},
+  });
+  const payments = await paymentsResponse.json() as {items?: {id: string; status: string}[]; error?: {description?: string}};
+  if (!paymentsResponse.ok) throw new HttpsError("unavailable", payments.error?.description ?? "Unable to retrieve payment details.");
+  const captured = payments.items?.find((payment) => payment.status === "captured");
+  if (!captured) throw new HttpsError("failed-precondition", "No captured payment was found for this order.");
+  const refundResponse = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(captured.id)}/refund`, {
+    method: "POST", headers: {"Authorization": `Basic ${credentials}`, "Content-Type": "application/json"},
+    body: JSON.stringify({amount: Math.round(Number(order.total) * 100), notes: {orderId}}),
+  });
+  const refund = await refundResponse.json() as {id?: string; error?: {description?: string}};
+  if (!refundResponse.ok || !refund.id) throw new HttpsError("failed-precondition", refund.error?.description ?? "Razorpay could not process the refund.");
+  await ref.update({refundStatus: "processed", refundId: refund.id, refundedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+  return {success: true, refundId: refund.id, message: "Refund submitted to the original payment method."};
+});
