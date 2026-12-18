@@ -41,7 +41,7 @@ export const getCustomerProducts = onCall(async (request) => {
 
 // Customer-facing product details: inactive and missing products are hidden.
 export const getCustomerProductById = onCall(async (request) => {
-  await requireRole(request, ["customer"]);
+  await requireRole(request, ["customer", "dealer"]);
 
   const {productId} = request.data as {productId?: string};
 
@@ -55,8 +55,10 @@ export const getCustomerProductById = onCall(async (request) => {
     throw new HttpsError("not-found", "Product not found.");
   }
 
+  const categoryId = String(doc.data()?.categoryId ?? "");
+  const categoryDoc = categoryId ? await categoriesCollection.doc(categoryId).get() : null;
   return {
     success: true,
-    product: toCustomerProduct(doc.id, doc.data()!),
+    product: toCustomerProduct(doc.id, doc.data()!, String(categoryDoc?.data()?.name ?? "")),
   };
 });
