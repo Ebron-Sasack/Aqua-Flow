@@ -69,4 +69,6 @@ export {
   subscribeToProduct,
   restockProduct,
   getDashboardSummary,
+  createRazorpayPaymentLink,
+  verifyRazorpayPayment,
 } from "./commerce/commerce";
