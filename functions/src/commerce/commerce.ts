@@ -439,3 +439,46 @@ export const verifyRazorpayPayment = onCall({secrets: [razorpayKeyId, razorpayKe
   await users.doc(user.uid).collection("carts").doc("current").set({items: [], updatedAt: FieldValue.serverTimestamp()}, {merge: true});
   return {success: true, status: finalStatus, message: finalStatus === "confirmed" ? "Payment verified and order confirmed." : "Payment received. Admin will review product availability."};
 });
+
+
+export const getMyAddresses = onCall(async (request) => {
+  const user = await requireRole(request, ["customer", "dealer"]);
+  const snapshot = await users.doc(user.uid).collection("addresses").orderBy("createdAt", "desc").limit(30).get();
+  return {success: true, addresses: snapshot.docs.map((doc) => ({id: doc.id, ...doc.data()}))};
+});
+
+export const saveMyAddress = onCall(async (request) => {
+  const user = await requireRole(request, ["customer", "dealer"]);
+  const data = request.data ?? {};
+  const address = {
+    label: typeof data.label === "string" && data.label.trim() ? data.label.trim().slice(0, 40) : "Saved address",
+    fullName: cleanText(data.fullName, "Recipient name"),
+    phone: cleanText(data.phone, "Phone number", 20),
+    line1: cleanText(data.line1, "Address"),
+    line2: typeof data.line2 === "string" ? data.line2.trim().slice(0, 160) : "",
+    city: cleanText(data.city, "City"),
+    state: cleanText(data.state, "State"),
+    postalCode: cleanText(data.postalCode, "PIN code", 12),
+    isDefault: data.isDefault === true,
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+  const collection = users.doc(user.uid).collection("addresses");
+  const batch = adminDb.batch();
+  if (address.isDefault) {
+    const existing = await collection.get();
+    for (const doc of existing.docs) batch.update(doc.ref, {isDefault: false});
+  }
+  const ref = typeof data.addressId === "string" && data.addressId.trim()
+    ? collection.doc(data.addressId)
+    : collection.doc();
+  batch.set(ref, {...address, createdAt: FieldValue.serverTimestamp()}, {merge: true});
+  await batch.commit();
+  return {success: true, addressId: ref.id};
+});
+
+export const deleteMyAddress = onCall(async (request) => {
+  const user = await requireRole(request, ["customer", "dealer"]);
+  const addressId = cleanText(request.data?.addressId, "Address ID");
+  await users.doc(user.uid).collection("addresses").doc(addressId).delete();
+  return {success: true};
+});
