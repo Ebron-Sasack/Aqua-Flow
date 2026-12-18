@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { router } from "expo-router";
 import { Button, EmptyState, Heading, Screen, Surface } from "@/components/ui";
 import { useCart } from "@/context/CartContext";
@@ -12,7 +12,11 @@ export default function CartScreen() {
     {!items.length ? <EmptyState icon="🛒" title="Your cart is empty" detail="Browse the catalogue and add products you need." /> :
       <ScrollView showsVerticalScrollIndicator={false}>
         {items.map(({ product, quantity }) => <Surface key={product.id} style={{ flexDirection: "row", alignItems: "center", marginBottom: 12 }}>
-          <View style={{ width: 62, height: 62, borderRadius: 13, backgroundColor: colors.aqua, alignItems: "center", justifyContent: "center" }}><Text style={{ fontSize: 30 }}>{product.icon}</Text></View>
+          <View style={{ width: 62, height: 62, borderRadius: 13, backgroundColor: colors.aqua, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+            {product.imageUrl
+              ? <Image source={{ uri: product.imageUrl }} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
+              : <Text style={{ fontSize: 30 }}>💧</Text>}
+          </View>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={{ color: colors.navy, fontWeight: "900" }}>{product.name}</Text>
             <Text style={{ color: colors.blue, fontWeight: "900", marginTop: 4 }}>₹{(product.retailPrice * quantity).toLocaleString("en-IN")}</Text>
