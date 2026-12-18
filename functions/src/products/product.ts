@@ -3,6 +3,7 @@ import {onCall, HttpsError} from "firebase-functions/v2/https";
 import {FieldValue} from "firebase-admin/firestore";
 import {adminDb} from "../config/firebase";
 import {requireRole} from "../middleware/auth";
+import {notifyProductSubscribersBackInStock} from "../commerce/commerce";
 
 const productsCollection = adminDb.collection("products");
 
@@ -266,6 +267,10 @@ export const updateProduct = onCall(async (request) => {
     ...updated,
     updatedAt: FieldValue.serverTimestamp(),
   });
+
+  if (Number(updated.retailStock) > Number(current.retailStock ?? 0) && Number(updated.retailStock) > 0) {
+    await notifyProductSubscribersBackInStock(productId, updated.name);
+  }
 
   return {
     success: true,
