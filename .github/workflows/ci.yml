@@ -1,0 +1,35 @@
+name: Aqua Flow CI
+
+on:
+  push:
+    branches:
+      - design/mobile-home-refresh
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            functions/package-lock.json
+            mobile/package-lock.json
+            admin/package-lock.json
+      - name: Build Cloud Functions
+        working-directory: functions
+        run: npm ci && npm run build
+      - name: Typecheck mobile
+        working-directory: mobile
+        run: npm ci && npm run typecheck
+      - name: Build admin dashboard
+        working-directory: admin
+        run: npm ci && npm run build

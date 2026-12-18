@@ -33,3 +33,8 @@ export async function createServiceRequest(payload: {
   );
   return (await callable(payload)).data;
 }
+
+export async function cancelMyOrder(orderId: string, reason = "Cancelled by customer") {
+  const callable = httpsCallable<{orderId: string; reason: string}, {success: boolean}>(functions, "cancelMyOrder");
+  return (await callable({orderId, reason})).data;
+}

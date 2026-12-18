@@ -7,6 +7,7 @@ import {
   deleteProduct,
 } from "../services/productService";
 import type { Product } from "../types/product.types";
+import { getCategories, type Category } from "../services/categoryService";
 
 type ProductFormData = {
   name: string;
@@ -15,6 +16,8 @@ type ProductFormData = {
   retailPrice: string;
   wholesalePrice: string;
   imageUrl: string;
+  categoryId: string;
+  retailStock: string;
 };
 
 const initialForm: ProductFormData = {
@@ -24,10 +27,13 @@ const initialForm: ProductFormData = {
   retailPrice: "",
   wholesalePrice: "",
   imageUrl: "",
+  categoryId: "",
+  retailStock: "0",
 };
 
 export function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -48,8 +54,9 @@ export function ProductsPage() {
       setLoading(true);
       setError("");
 
-      const data = await getProducts();
+      const [data, categoryData] = await Promise.all([getProducts(), getCategories()]);
       setProducts(data);
+      setCategories(categoryData.filter((category) => category.status === "active"));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load products."
@@ -81,6 +88,8 @@ export function ProductsPage() {
       retailPrice: String(product.retailPrice),
       wholesalePrice: String(product.wholesalePrice),
       imageUrl: product.imageUrl ?? "",
+      categoryId: product.categoryId ?? "",
+      retailStock: String(product.retailStock ?? 0),
     });
 
     setFormError("");
@@ -90,7 +99,7 @@ export function ProductsPage() {
 
   function handleInputChange(
     event: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >
   ) {
     const { name, value } = event.target;
@@ -119,6 +128,7 @@ export function ProductsPage() {
 
     const retailPrice = Number(formData.retailPrice);
     const wholesalePrice = Number(formData.wholesalePrice);
+    const retailStock = Number(formData.retailStock);
 
     if (!formData.name.trim() || !formData.sku.trim()) {
       setFormError("Product name and SKU are required.");
@@ -131,7 +141,8 @@ export function ProductsPage() {
       !Number.isFinite(retailPrice) ||
       !Number.isFinite(wholesalePrice) ||
       retailPrice < 0 ||
-      wholesalePrice < 0
+      wholesalePrice < 0 ||
+      !Number.isInteger(retailStock) || retailStock < 0
     ) {
       setFormError("Please enter valid, non-negative prices.");
       return;
@@ -147,6 +158,8 @@ export function ProductsPage() {
         retailPrice,
         wholesalePrice,
         imageUrl: formData.imageUrl.trim(),
+        categoryId: formData.categoryId,
+        retailStock,
       };
 
       if (editingProduct) {
@@ -313,7 +326,9 @@ export function ProductsPage() {
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
                   <th className="px-5 py-3 font-medium">Product</th>
+                  <th className="px-5 py-3 font-medium">Category</th>
                   <th className="px-5 py-3 font-medium">SKU</th>
+                  <th className="px-5 py-3 font-medium">Retail Stock</th>
                   <th className="px-5 py-3 font-medium">Retail Price</th>
                   <th className="px-5 py-3 font-medium">Wholesale Price</th>
                   <th className="px-5 py-3 font-medium">Status</th>
@@ -349,9 +364,9 @@ export function ProductsPage() {
                       </div>
                     </td>
 
-                    <td className="px-5 py-4 text-gray-600">
-                      {product.sku}
-                    </td>
+                    <td className="px-5 py-4 text-gray-600">{categories.find((category) => category.id === product.categoryId)?.name || "Uncategorised"}</td>
+                    <td className="px-5 py-4 text-gray-600">{product.sku}</td>
+                    <td className="px-5 py-4 font-semibold text-gray-900">{product.retailStock ?? 0}</td>
 
                     <td className="px-5 py-4 text-gray-900">
                       ₹{product.retailPrice.toLocaleString("en-IN")}
@@ -475,6 +490,18 @@ export function ProductsPage() {
                     placeholder="AF-RO-001"
                     className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">Category *</label>
+                  <select name="categoryId" value={formData.categoryId} onChange={handleInputChange} required className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-cyan-600">
+                    <option value="">Select category</option>
+                    {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">Retail Stock *</label>
+                  <input type="number" name="retailStock" min="0" step="1" value={formData.retailStock} onChange={handleInputChange} required className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-cyan-600" />
                 </div>
 
                 {/* Retail Price */}

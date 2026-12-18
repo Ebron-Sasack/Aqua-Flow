@@ -20,13 +20,16 @@ export default function ProfileScreen() {
       <Text style={{ color: colors.navy, fontSize: 20, fontWeight: "900", marginTop: 12 }}>{userProfile?.displayName || "Aqua Flow customer"}</Text>
       <Text style={{ color: colors.muted, marginTop: 4 }}>{userProfile?.email || user?.email}</Text>
     </Surface>
+    <Button title="Notifications" onPress={() => router.push("/notifications")} secondary />
+    <View style={{ height: 12 }} />
     <Surface style={{ marginBottom: 18 }}>
       <ProfileRow label="Account role" value={userProfile?.role || "customer"} />
       <ProfileRow label="Account status" value={userProfile?.status || "active"} />
       <ProfileRow label="Customer ID" value={userProfile?.uid || user?.uid || "—"} />
     </Surface>
-    <Button title="Book a service" onPress={() => router.push("/service")} secondary />
-    <View style={{ height: 12 }} />
+    {userProfile?.role === "customer" && <Button title="Apply to become a dealer" onPress={() => router.push("/dealer-application")} secondary />}
+    {userProfile?.role === "customer" && <View style={{ height: 12 }} />}
+    {userProfile?.role === "dealer" && <Surface style={{ marginBottom: 16 }}><Text style={{ color: colors.blue, fontWeight: "900" }}>Wholesale account active</Text><Text style={{ color: colors.muted, fontSize: 11, marginTop: 4 }}>You are viewing dealer pricing.</Text></Surface>}
     <Button title="Sign out" onPress={signOut} loading={busy} />
   </Screen>;
 }
