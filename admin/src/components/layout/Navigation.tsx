@@ -1,11 +1,11 @@
 import {
-  ChartNoAxesCombined, LayoutDashboard, Package, Settings, ShoppingCart, Store, Users, Wrench,
+  ChartNoAxesCombined, LayoutDashboard, Package, Settings, ShoppingCart, Store, Tags, Users, Wrench,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { ADMIN_NAVIGATION } from "../../utils/constants";
 
 const icons = {
-  LayoutDashboard, Package, ShoppingCart, Users, Store, Wrench,
+  LayoutDashboard, Package, ShoppingCart, Users, Store, Tags, Wrench,
   ChartNoAxesCombined, Settings,
 };
 
