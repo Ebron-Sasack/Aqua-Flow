@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, Surface } from "@/components/ui";
 import { colors, shadow } from "@/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -22,6 +23,7 @@ const categoryIcons: Record<string, string> = {
 };
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const { userProfile } = useAuth();
   const { add, count } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
@@ -51,7 +53,7 @@ export default function HomeScreen() {
   const firstName = userProfile?.displayName?.trim().split(/\s+/)[0] || "there";
 
   return (
-    <Screen style={{ paddingTop: 10, paddingHorizontal: 16 }}>
+    <Screen style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 28 }}
