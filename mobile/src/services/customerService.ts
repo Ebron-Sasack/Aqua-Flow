@@ -1,0 +1,35 @@
+import { httpsCallable } from "firebase/functions";
+import { functions } from "@/config/firebase";
+
+export interface ShippingAddress {
+  fullName: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+}
+export interface OrderPayload {
+  items: { productId: string; quantity: number }[];
+  shippingAddress: ShippingAddress;
+  paymentMethod: "cod";
+}
+export async function createCustomerOrder(payload: OrderPayload) {
+  const callable = httpsCallable<OrderPayload, { success: boolean; orderId: string; message?: string }>(
+    functions, "createCustomerOrder"
+  );
+  return (await callable(payload)).data;
+}
+export async function getMyOrders() {
+  const callable = httpsCallable<void, { success: boolean; orders: any[] }>(functions, "getMyOrders");
+  return (await callable()).data.orders;
+}
+export async function createServiceRequest(payload: {
+  serviceType: string; preferredDate: string; address: string; notes: string;
+}) {
+  const callable = httpsCallable<typeof payload, { success: boolean; requestId: string; message?: string }>(
+    functions, "createServiceRequest"
+  );
+  return (await callable(payload)).data;
+}
