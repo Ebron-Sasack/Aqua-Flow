@@ -443,7 +443,7 @@ export const verifyRazorpayPayment = onCall({secrets: [razorpayKeyId, razorpayKe
         }
       }
     }
-    tx.update(orderRef, {paymentStatus: "paid", status: finalStatus, paidAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+    tx.update(orderRef, {paymentStatus: "paid", status: finalStatus, refundStatus: finalStatus === "payment_review" ? "pending" : "not_required", paidAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
   });
   if (finalStatus === "payment_review") {
     const admins = await users.where("role", "==", "admin").where("status", "==", "active").get();
@@ -527,7 +527,7 @@ export const refundCancelledOrder = onCall({secrets: [razorpayKeyId, razorpayKey
   const doc = await ref.get();
   if (!doc.exists) throw new HttpsError("not-found", "Order not found.");
   const order = doc.data()!;
-  if (order.status !== "cancelled" || order.paymentStatus !== "paid" || order.paymentMethod !== "online") {
+  if (!["cancelled", "payment_review"].includes(order.status) || order.paymentStatus !== "paid" || order.paymentMethod !== "online") {
     throw new HttpsError("failed-precondition", "Only cancelled, paid online orders can be refunded.");
   }
   if (order.refundStatus === "processed") return {success: true, message: "Refund has already been processed."};
