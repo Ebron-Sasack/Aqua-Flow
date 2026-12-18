@@ -41,7 +41,6 @@ export default function ProfileScreen() {
         <Surface style={{ marginBottom: 18 }}>
           <ProfileRow label="Account role" value={userProfile?.role || "customer"} />
           <ProfileRow label="Account status" value={userProfile?.status || "active"} />
-          <ProfileRow label="Customer ID" value={userProfile?.uid || user?.uid || "—"} />
         </Surface>
         {userProfile?.role === "customer" && <Button title="Apply to become a dealer" onPress={() => router.push("/dealer-application")} secondary />}
         {userProfile?.role === "customer" && <View style={{ height: 12 }} />}
