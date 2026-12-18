@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Product } from "@/data/demoProducts";
+import type { Product } from "@/types/product";
 
 export interface CartItem { product: Product; quantity: number; }
 interface CartContextValue {
