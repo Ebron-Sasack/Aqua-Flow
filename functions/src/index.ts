@@ -74,4 +74,6 @@ export {
   getMyAddresses,
   saveMyAddress,
   deleteMyAddress,
+  getMyNotifications,
+  markNotificationRead,
 } from "./commerce/commerce";
