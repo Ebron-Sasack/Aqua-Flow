@@ -125,7 +125,7 @@ export default function CheckoutScreen() {
     try {
       setBusy(true);
       const result = await saveAddress(shippingAddress, {
-        addressId: editingAddressId || undefined,
+        addressId: showAddressForm ? (editingAddressId || undefined) : (selectedAddressId || undefined),
         label: addressLabel,
         isDefault: savedAddresses.find((address) => address.id === editingAddressId)?.isDefault ?? false,
       });
