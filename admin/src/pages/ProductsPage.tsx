@@ -1,5 +1,7 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { collection, onSnapshot } from "firebase/firestore";
+import { db } from "../config/firebase";
 import {
   getProducts,
   createProduct,
@@ -179,7 +181,7 @@ export function ProductsPage() {
       setEditingProduct(null);
       setFormData(initialForm);
 
-      await loadProducts();
+
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to save product."
