@@ -14,6 +14,7 @@ import {
   CalendarDays,
   ShieldCheck,
   ShieldAlert,
+  RefreshCw,
 } from "lucide-react";
 
 import {
@@ -172,7 +173,6 @@ export function CustomersPage() {
       setSuccessMessage(message);
       setConfirmCustomer(null);
 
-      await loadCustomers();
 
       if (selectedCustomer?.id === customer.id) {
         const updatedCustomer = await getCustomerById(customer.id);
