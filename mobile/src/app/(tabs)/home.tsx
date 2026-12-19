@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, Surface } from "@/components/ui";
 import { colors, shadow } from "@/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -22,6 +23,7 @@ const categoryIcons: Record<string, string> = {
 };
 
 export default function HomeScreen() {
+  const insets = useSafeAreaInsets();
   const { userProfile } = useAuth();
   const { add, count } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
@@ -51,7 +53,7 @@ export default function HomeScreen() {
   const firstName = userProfile?.displayName?.trim().split(/\s+/)[0] || "there";
 
   return (
-    <Screen style={{ paddingTop: 10, paddingHorizontal: 16 }}>
+    <Screen style={{ paddingTop: insets.top + 10, paddingHorizontal: 16 }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 28 }}
@@ -62,19 +64,29 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Hello, {firstName} 👋</Text>
             <Text style={styles.locationHint}>Pure water starts here.</Text>
           </View>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`Open cart, ${count} items`}
-            onPress={() => router.push("/(tabs)/cart")}
-            style={styles.cartButton}
-          >
-            <Text style={styles.cartIcon}>🛒</Text>
-            {count > 0 && (
-              <View style={styles.cartBadge}>
-                <Text style={styles.cartBadgeText}>{count > 9 ? "9+" : count}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Open notifications"
+              onPress={() => router.push("/notifications")}
+              style={styles.headerIconButton}
+            >
+              <Text style={styles.headerActionIcon}>🔔</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={`Open cart, ${count} items`}
+              onPress={() => router.push("/(tabs)/cart")}
+              style={styles.cartButton}
+            >
+              <Text style={styles.cartIcon}>🛒</Text>
+              {count > 0 && (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>{count > 9 ? "9+" : count}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.hero}>
@@ -147,7 +159,7 @@ export default function HomeScreen() {
         ) : products.length > 0 ? (
           <View style={styles.productGrid}>
             {products.slice(0, 4).map((product) => (
-              <ProductCard key={product.id} product={product} onAdd={add} />
+              <ProductCard key={product.id} product={product} onAdd={add} variant="featured" />
             ))}
           </View>
         ) : (
@@ -211,6 +223,21 @@ const styles = {
     fontSize: 12,
     marginTop: 3,
   },
+  headerActions: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 10,
+  },
+  headerIconButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    ...shadow,
+  },
+  headerActionIcon: { fontSize: 19 },
   cartButton: {
     width: 46,
     height: 46,

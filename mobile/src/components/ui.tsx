@@ -1,9 +1,11 @@
 import React from "react";
 import { ActivityIndicator, Text, TextInput, TouchableOpacity, View, type TextInputProps, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, shadow } from "@/theme";
 
 export function Screen({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
-  return <View style={[{ flex: 1, backgroundColor: colors.background, paddingHorizontal: 18, paddingTop: 14 }, style]}>{children}</View>;
+  const insets = useSafeAreaInsets();
+  return <View style={[{ flex: 1, backgroundColor: colors.background, paddingHorizontal: 16, paddingTop: insets.top + 10, paddingBottom: 10 }, style]}>{children}</View>;
 }
 export function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
   return <View style={{ marginBottom: 18 }}>

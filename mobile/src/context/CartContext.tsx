@@ -11,6 +11,11 @@ interface CartContextValue {
   count: number;
   subtotal: number;
   itemsLoading: boolean;
+  checkoutItems: CartItem[] | null;
+  checkoutSubtotal: number;
+  buyNow: (product: Product) => void;
+  clearCheckout: () => void;
+  setCheckoutQuantity: (productId: string, quantity: number) => void;
   add: (product: Product) => void;
   remove: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
@@ -26,6 +31,20 @@ export function CartProvider({children}:{children:ReactNode}) {
   const [items,setItems] = useState<CartItem[]>([]);
   const [loadedUid,setLoadedUid] = useState<string|null>(null);
   const [itemsLoading,setItemsLoading] = useState(false);
+  const [checkoutItems,setCheckoutItems] = useState<CartItem[] | null>(null);
+
+  useEffect(()=>{
+    if(role!=="dealer")return;
+    setItems(current=>{
+      let changed=false;
+      const normalized=current.map(line=>{
+        if(line.quantity>=10)return line;
+        changed=true;
+        return {...line,quantity:10};
+      });
+      return changed?normalized:current;
+    });
+  },[role]);
 
   // Each account has its own local cart. The cloud cart is the cross-device source of truth.
   useEffect(()=>{
@@ -72,17 +91,22 @@ export function CartProvider({children}:{children:ReactNode}) {
 
   const value=useMemo<CartContextValue>(()=>({
     items,
+    checkoutItems,
+    checkoutSubtotal:(checkoutItems ?? []).reduce((sum,line)=>sum+(role==="dealer"?line.product.wholesalePrice:line.product.retailPrice)*line.quantity,0),
+    buyNow:(product)=>setCheckoutItems([{product,quantity:role==="dealer"?10:1}]),
+    clearCheckout:()=>setCheckoutItems(null),
+    setCheckoutQuantity:(id,quantity)=>setCheckoutItems(current=>current?.map(line=>line.product.id===id?{...line,quantity:Math.max(role==="dealer"?10:1,Math.floor(quantity))}:line)??null),
     count:items.reduce((sum,line)=>sum+line.quantity,0),
     subtotal:items.reduce((sum,line)=>sum+(role==="dealer"?line.product.wholesalePrice:line.product.retailPrice)*line.quantity,0),
     itemsLoading,
     add:(product)=>setItems(current=>{
       const found=current.find(line=>line.product.id===product.id);
-      return found?current.map(line=>line.product.id===product.id?{...line,quantity:line.quantity+1}:line):[...current,{product,quantity:1}];
+      return found?current.map(line=>line.product.id===product.id?{...line,quantity:line.quantity+1}:line):[...current,{product,quantity:role==="dealer"?10:1}];
     }),
     remove:(id)=>setItems(current=>current.filter(line=>line.product.id!==id)),
-    setQuantity:(id,quantity)=>setItems(current=>quantity<=0?current.filter(line=>line.product.id!==id):current.map(line=>line.product.id===id?{...line,quantity}:line)),
+    setQuantity:(id,quantity)=>setItems(current=>current.map(line=>line.product.id===id?{...line,quantity:Math.max(role==="dealer"?10:1,Math.floor(quantity))}:line)),
     clear:()=>setItems([]),
-  }),[items,itemsLoading,role]);
+  }),[items,itemsLoading,role,checkoutItems]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 export function useCart(){
