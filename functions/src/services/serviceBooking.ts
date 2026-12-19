@@ -7,6 +7,47 @@ const bookings = adminDb.collection("serviceBookings");
 const users = adminDb.collection("users");
 const serviceTypes = ["Regular maintenance", "Filter replacement", "Repair / issue", "Installation"];
 
+const EMAILJS_SERVICE_ID = "service_7t4o8ca";
+const EMAILJS_TEMPLATE_ID = "template_kkg2fcn";
+const EMAILJS_PUBLIC_KEY = "oNwUAmercOymqdyjs";
+
+async function sendAdminServiceBookingEmail(params: {
+  bookingNumber: string;
+  customerName: string;
+  customerEmail: string;
+  serviceType: string;
+  preferredDate: string;
+  address: string;
+  notes: string;
+}): Promise<void> {
+  try {
+    const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        service_id: EMAILJS_SERVICE_ID,
+        template_id: EMAILJS_TEMPLATE_ID,
+        user_id: EMAILJS_PUBLIC_KEY,
+        template_params: {
+          booking_number: params.bookingNumber,
+          customer_name: params.customerName,
+          customer_email: params.customerEmail,
+          service_type: params.serviceType,
+          preferred_date: params.preferredDate,
+          service_address: params.address,
+          notes: params.notes || "No additional notes provided.",
+        },
+      }),
+    });
+    if (!response.ok) {
+      const details = await response.text();
+      console.error("EmailJS service booking notification failed:", response.status, details);
+    }
+  } catch (error) {
+    console.error("EmailJS service booking notification error:", error);
+  }
+}
+
 function requiredText(value: unknown, label: string, max = 500): string {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
     throw new HttpsError("invalid-argument", `${label} is required (maximum ${max} characters).`);
@@ -45,6 +86,17 @@ export const createServiceRequest = onCall(async (request) => {
     });
   }
   if (!admins.empty) await batch.commit();
+
+  // Email is best-effort: a mail provider outage must not undo a saved booking.
+  await sendAdminServiceBookingEmail({
+    bookingNumber,
+    customerName,
+    customerEmail: user.email,
+    serviceType,
+    preferredDate,
+    address,
+    notes,
+  });
   return {success: true, requestId: ref.id, bookingId: ref.id, bookingNumber, message: `Service booking ${bookingNumber} submitted.`};
 });
 
