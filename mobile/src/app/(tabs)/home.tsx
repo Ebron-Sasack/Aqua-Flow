@@ -175,8 +175,7 @@ export default function HomeScreen() {
           </Surface>
         )}
 
-        {/* Service booking is deferred for this release. */}
-        {/* <TouchableOpacity
+        <TouchableOpacity
           activeOpacity={0.88}
           onPress={() => router.push("/service")}
           style={styles.serviceBanner}
@@ -187,11 +186,11 @@ export default function HomeScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.serviceTitle}>Need a purifier service?</Text>
             <Text style={styles.serviceDescription}>
-              Book a maintenance visit in just a few steps.
+              Book maintenance, installation or a repair visit.
             </Text>
           </View>
           <Text style={styles.serviceArrow}>→</Text>
-        </TouchableOpacity> */}
+        </TouchableOpacity>
 
         <Text style={styles.footerNote}>AQUA FLOW  ·  PURE WATER, PEACE OF MIND</Text>
       </ScrollView>
