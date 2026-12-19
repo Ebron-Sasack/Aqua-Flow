@@ -1,13 +1,14 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { collection, onSnapshot } from "firebase/firestore";
+import { db } from "../config/firebase";
 import {
-  getProducts,
   createProduct,
   updateProduct,
   deleteProduct,
 } from "../services/productService";
 import type { Product } from "../types/product.types";
-import { getCategories, type Category } from "../services/categoryService";
+import type { Category } from "../services/categoryService";
 
 type ProductFormData = {
   name: string;
@@ -49,26 +50,22 @@ export function ProductsPage() {
     null
   );
 
-  const loadProducts = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const [data, categoryData] = await Promise.all([getProducts(), getCategories()]);
-      setProducts(data);
-      setCategories(categoryData.filter((category) => category.status === "active"));
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to load products."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadProducts();
-  }, [loadProducts]);
+    let productReady = false;
+    let categoryReady = false;
+    const finish = () => { if (productReady && categoryReady) setLoading(false); };
+    const stopProducts = onSnapshot(collection(db, "products"), (snapshot) => {
+      setProducts(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Product)));
+      productReady = true;
+      finish();
+    }, (err) => { setError(err.message || "Unable to watch products."); setLoading(false); });
+    const stopCategories = onSnapshot(collection(db, "categories"), (snapshot) => {
+      setCategories(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Category)).filter((category) => category.status === "active"));
+      categoryReady = true;
+      finish();
+    }, (err) => { setError(err.message || "Unable to watch categories."); setLoading(false); });
+    return () => { stopProducts(); stopCategories(); };
+  }, []);
 
   function openAddProduct() {
     setEditingProduct(null);
@@ -179,7 +176,7 @@ export function ProductsPage() {
       setEditingProduct(null);
       setFormData(initialForm);
 
-      await loadProducts();
+
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Unable to save product."
@@ -209,7 +206,7 @@ export function ProductsPage() {
       }
 
       setConfirmProduct(null);
-      await loadProducts();
+      
     } catch (err) {
       setError(
         err instanceof Error
@@ -243,13 +240,7 @@ export function ProductsPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => void loadProducts()}
-            disabled={loading}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            {loading ? "Loading..." : "Refresh"}
-          </button>
+
 
           <button
             onClick={openAddProduct}

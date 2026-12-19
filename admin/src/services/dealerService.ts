@@ -11,7 +11,8 @@ export interface DealerApplication {
   status: "pending" | "approved" | "rejected";
   createdAt?: unknown;
 }
-const listApplications = httpsCallable<void, {success: boolean; applications: DealerApplication[]}>(functions, "getDealerApplications");
 const reviewApplication = httpsCallable<{applicationId: string; decision: "approved" | "rejected"}, {success: boolean}>(functions, "reviewDealerApplication");
-export async function getDealers() { return (await listApplications()).data.applications ?? []; }
-export async function reviewDealer(applicationId: string, decision: "approved" | "rejected") { await reviewApplication({applicationId, decision}); }
+
+export async function reviewDealer(applicationId: string, decision: "approved" | "rejected") {
+  await reviewApplication({applicationId, decision});
+}

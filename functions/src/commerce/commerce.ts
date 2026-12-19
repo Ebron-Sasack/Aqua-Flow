@@ -272,16 +272,45 @@ export const reviewDealerApplication = onCall(async (request) => {
   const applicationId = cleanText(request.data?.applicationId, "Application ID");
   const decision = request.data?.decision;
   if (!["approved", "rejected"].includes(decision)) throw new HttpsError("invalid-argument", "Choose approve or reject.");
+
   await adminDb.runTransaction(async (tx) => {
     const ref = adminDb.collection("dealerApplications").doc(applicationId);
     const application = await tx.get(ref);
-    if (!application.exists || application.data()?.status !== "pending") throw new HttpsError("failed-precondition", "Application is no longer pending.");
+    if (!application.exists) throw new HttpsError("not-found", "Dealer application not found.");
+
+    const currentStatus = application.data()?.status;
     const userRef = users.doc(String(application.data()?.userId));
     const profile = await tx.get(userRef);
-    if (!profile.exists || profile.data()?.role !== "customer") throw new HttpsError("failed-precondition", "Customer account is unavailable.");
-    tx.update(ref, {status: decision, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
-    if (decision === "approved") tx.update(userRef, {role: "dealer", businessName: application.data()?.businessName,
-      businessAddress: application.data()?.businessAddress, phone: application.data()?.phone, updatedAt: FieldValue.serverTimestamp()});
+    if (!profile.exists) throw new HttpsError("failed-precondition", "Applicant account is unavailable.");
+
+    if (currentStatus === "pending") {
+      if (profile.data()?.role !== "customer") throw new HttpsError("failed-precondition", "Applicant account is not eligible for dealer approval.");
+      tx.update(ref, {status: decision, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+      if (decision === "approved") {
+        tx.update(userRef, {
+          role: "dealer",
+          businessName: application.data()?.businessName,
+          businessAddress: application.data()?.businessAddress,
+          phone: application.data()?.phone,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return;
+    }
+
+    if (currentStatus === "approved" && decision === "rejected") {
+      if (profile.data()?.role !== "dealer") throw new HttpsError("failed-precondition", "Approved dealer account is not active.");
+      tx.update(ref, {status: "rejected", reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+      tx.update(userRef, {
+        role: "customer",
+        businessName: FieldValue.delete(),
+        businessAddress: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+
+    throw new HttpsError("failed-precondition", "This application cannot be changed from its current status.");
   });
   return {success: true};
 });
