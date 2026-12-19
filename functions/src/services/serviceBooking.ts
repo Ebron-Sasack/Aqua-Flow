@@ -56,15 +56,26 @@ function requiredText(value: unknown, label: string, max = 500): string {
 }
 
 export const createServiceRequest = onCall(async (request) => {
-  const user = await requireRole(request, ["customer", "dealer"]);
+  const user = await requireRole(request, ["customer"]);
   const data = request.data ?? {};
   const serviceType = requiredText(data.serviceType, "Service type", 60);
   if (!serviceTypes.includes(serviceType)) throw new HttpsError("invalid-argument", "Choose a valid service type.");
   const preferredDate = requiredText(data.preferredDate, "Preferred date", 10);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(preferredDate) || Number.isNaN(Date.parse(`${preferredDate}T00:00:00`))) {
-    throw new HttpsError("invalid-argument", "Enter the preferred date in YYYY-MM-DD format.");
+  const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(preferredDate);
+  if (!dateParts) throw new HttpsError("invalid-argument", "Choose a valid preferred date.");
+  const [, yearText, monthText, dayText] = dateParts;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const parsedDate = new Date(Date.UTC(year, month - 1, day));
+  if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 || parsedDate.getUTCDate() !== day) {
+    throw new HttpsError("invalid-argument", "Choose a valid calendar date.");
   }
-  if (preferredDate < new Date().toISOString().slice(0, 10)) throw new HttpsError("invalid-argument", "Preferred date cannot be in the past.");
+  const indiaDateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const todayInIndia = `${indiaDateParts.find((part) => part.type === "year")?.value}-${indiaDateParts.find((part) => part.type === "month")?.value}-${indiaDateParts.find((part) => part.type === "day")?.value}`;
+  if (preferredDate < todayInIndia) throw new HttpsError("invalid-argument", "Preferred date cannot be in the past.");
   const address = requiredText(data.address, "Service address", 600);
   const notes = typeof data.notes === "string" ? data.notes.trim().slice(0, 1000) : "";
   const profile = await users.doc(user.uid).get();
