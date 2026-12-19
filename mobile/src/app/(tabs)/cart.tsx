@@ -7,7 +7,7 @@ import { colors } from "@/theme";
 import { useAuth } from "@/context/AuthContext";
 
 export default function CartScreen() {
-  const { items, subtotal, setQuantity, remove } = useCart();
+  const { items, subtotal, setQuantity, remove, clearCheckout } = useCart();
   const { userProfile } = useAuth();
   const dealer = userProfile?.role === "dealer";
 
@@ -50,7 +50,7 @@ export default function CartScreen() {
               </View>
               <Text style={{ color: colors.muted, fontSize: 10, marginTop: 7 }}>Delivery charges and final payable amount are confirmed by the server.</Text>
             </Surface>
-            <Button title="Proceed to checkout" onPress={() => router.push("/checkout")} />
+            <Button title="Proceed to checkout" onPress={() => { clearCheckout(); router.push("/checkout"); }} />
           </>
         )}
       </ScrollView>
