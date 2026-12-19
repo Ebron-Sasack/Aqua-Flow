@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Image, Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { router } from "expo-router";
 import { Button, Field, Screen, Surface, Heading } from "@/components/ui";
 import { useCart } from "@/context/CartContext";
@@ -10,9 +10,14 @@ import { useAuth } from "@/context/AuthContext";
 import { colors } from "@/theme";
 
 export default function CheckoutScreen() {
-  const { items, subtotal, clear, checkoutItems, checkoutSubtotal, clearCheckout } = useCart();
+  const { items, subtotal, clear, checkoutItems, checkoutSubtotal, clearCheckout, setQuantity, setCheckoutQuantity } = useCart();
   const orderItems = checkoutItems ?? items;
   const orderSubtotal = checkoutItems ? checkoutSubtotal : subtotal;
+  const unitPrice = (product: (typeof orderItems)[number]["product"]) => dealer ? product.wholesalePrice : product.retailPrice;
+  function updateOrderQuantity(productId: string, quantity: number) {
+    if (checkoutItems) setCheckoutQuantity(productId, quantity);
+    else setQuantity(productId, quantity);
+  }
   const { userProfile } = useAuth();
   const dealer = userProfile?.role === "dealer";
 
@@ -226,6 +231,41 @@ export default function CheckoutScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Heading title="Delivery details" subtitle="Choose a saved address or add a new delivery location." />
+
+        <Surface style={{ marginBottom: 16 }}>
+          <Text style={{ color: colors.navy, fontWeight: "900", fontSize: 16, marginBottom: 12 }}>Your order ({orderItems.length} product{orderItems.length === 1 ? "" : "s"})</Text>
+          {orderItems.map(({ product, quantity }) => (
+            <View key={product.id} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+              <View style={{ width: 58, height: 58, borderRadius: 12, backgroundColor: colors.aqua, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+                {product.imageUrl ? <Image source={{ uri: product.imageUrl }} resizeMode="cover" style={{ width: "100%", height: "100%" }} /> : <Text style={{ fontSize: 27 }}>💧</Text>}
+              </View>
+              <View style={{ flex: 1, marginLeft: 11 }}>
+                <Text style={{ color: colors.navy, fontWeight: "800", fontSize: 12 }}>{product.name}</Text>
+                <Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>₹{unitPrice(product).toLocaleString("en-IN")} each</Text>
+                <Text style={{ color: colors.blueDark, fontWeight: "900", fontSize: 12, marginTop: 4 }}>₹{(unitPrice(product) * quantity).toLocaleString("en-IN")}</Text>
+              </View>
+              <View style={{ alignItems: "center", marginLeft: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "center" }}>
+                  <TouchableOpacity
+                    disabled={quantity <= (dealer ? 10 : 1)}
+                    onPress={() => updateOrderQuantity(product.id, quantity - 1)}
+                    style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: quantity <= (dealer ? 10 : 1) ? "#F0F2F4" : colors.aqua, alignItems: "center", justifyContent: "center" }}
+                  ><Text style={{ color: colors.blueDark, fontWeight: "900" }}>−</Text></TouchableOpacity>
+                  <Text style={{ color: colors.navy, fontWeight: "900", minWidth: 30, textAlign: "center" }}>{quantity}</Text>
+                  <TouchableOpacity
+                    onPress={() => updateOrderQuantity(product.id, quantity + 1)}
+                    style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: colors.aqua, alignItems: "center", justifyContent: "center" }}
+                  ><Text style={{ color: colors.blueDark, fontWeight: "900" }}>＋</Text></TouchableOpacity>
+                </View>
+                {dealer ? <Text style={{ color: colors.muted, fontSize: 9, marginTop: 5 }}>Min. 10</Text> : null}
+              </View>
+            </View>
+          ))}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 13 }}>
+            <Text style={{ color: colors.muted }}>Items subtotal</Text>
+            <Text style={{ color: colors.navy, fontWeight: "900" }}>₹{orderSubtotal.toLocaleString("en-IN")}</Text>
+          </View>
+        </Surface>
 
         {addressesLoading ? (
           <Surface style={{ marginBottom: 14 }}>
