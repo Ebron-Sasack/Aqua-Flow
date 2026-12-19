@@ -15,6 +15,7 @@ interface CartContextValue {
   checkoutSubtotal: number;
   buyNow: (product: Product) => void;
   clearCheckout: () => void;
+  setCheckoutQuantity: (productId: string, quantity: number) => void;
   add: (product: Product) => void;
   remove: (productId: string) => void;
   setQuantity: (productId: string, quantity: number) => void;
@@ -79,8 +80,9 @@ export function CartProvider({children}:{children:ReactNode}) {
     items,
     checkoutItems,
     checkoutSubtotal:(checkoutItems ?? []).reduce((sum,line)=>sum+(role==="dealer"?line.product.wholesalePrice:line.product.retailPrice)*line.quantity,0),
-    buyNow:(product)=>setCheckoutItems([{product,quantity:1}]),
+    buyNow:(product)=>setCheckoutItems([{product,quantity:role==="dealer"?10:1}]),
     clearCheckout:()=>setCheckoutItems(null),
+    setCheckoutQuantity:(id,quantity)=>setCheckoutItems(current=>current?.map(line=>line.product.id===id?{...line,quantity:Math.max(role==="dealer"?10:1,Math.floor(quantity))}:line)??null),
     count:items.reduce((sum,line)=>sum+line.quantity,0),
     subtotal:items.reduce((sum,line)=>sum+(role==="dealer"?line.product.wholesalePrice:line.product.retailPrice)*line.quantity,0),
     itemsLoading,
@@ -89,7 +91,7 @@ export function CartProvider({children}:{children:ReactNode}) {
       return found?current.map(line=>line.product.id===product.id?{...line,quantity:line.quantity+1}:line):[...current,{product,quantity:1}];
     }),
     remove:(id)=>setItems(current=>current.filter(line=>line.product.id!==id)),
-    setQuantity:(id,quantity)=>setItems(current=>quantity<=0?current.filter(line=>line.product.id!==id):current.map(line=>line.product.id===id?{...line,quantity}:line)),
+    setQuantity:(id,quantity)=>setItems(current=>current.map(line=>line.product.id===id?{...line,quantity:Math.max(role==="dealer"?10:1,Math.floor(quantity))}:line)),
     clear:()=>setItems([]),
   }),[items,itemsLoading,role,checkoutItems]);
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
