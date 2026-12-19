@@ -77,5 +77,4 @@ export {
   getMyNotifications,
   markNotificationRead,
   refundCancelledOrder,
-  setAccountRole,
 } from "./commerce/commerce";
