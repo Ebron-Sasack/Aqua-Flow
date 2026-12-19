@@ -1,11 +1,11 @@
 import {useEffect,useState} from "react";
-import {collection,onSnapshot,orderBy,query,where} from "firebase/firestore";
+import {collection,onSnapshot} from "firebase/firestore";
 import {useAuth} from "../hooks/useAuth";
 import {db} from "../config/firebase";
 import {markRead,type AdminNotification} from "../services/notificationService";
 function dateLabel(value:unknown){if(!value)return "Just now";const v=value as {seconds?:number;_seconds?:number};const d=typeof v.seconds==="number"?new Date(v.seconds*1000):typeof v._seconds==="number"?new Date(v._seconds*1000):new Date(String(value));return Number.isNaN(d.getTime())?"Just now":d.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});}
 export function NotificationsPage(){const {account}=useAuth();const [items,setItems]=useState<AdminNotification[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
- useEffect(()=>{if(!account?.uid)return;const q=query(collection(db,"notifications"),where("userId","==",account.uid),orderBy("createdAt","desc"));return onSnapshot(q,s=>{setItems(s.docs.map(d=>({id:d.id,...d.data()} as AdminNotification)));setLoading(false);},e=>{setError(e.message||"Unable to watch notifications.");setLoading(false);});},[account?.uid]);
+ useEffect(()=>{if(!account?.uid)return;return onSnapshot(collection(db,"notifications"),s=>{const next=s.docs.map(d=>({id:d.id,...d.data()} as AdminNotification)).filter(n=>(n as AdminNotification & {userId?:string}).userId===account.uid);next.sort((a,b)=>{const time=(v:unknown)=>{const x=v as {seconds?:number;_seconds?:number};return typeof x?.seconds==="number"?x.seconds:typeof x?._seconds==="number"?x._seconds:0;};return time(b.createdAt)-time(a.createdAt);});setItems(next);setLoading(false);},e=>{setError(e.message||"Unable to watch notifications.");setLoading(false);});},[account?.uid]);
  async function read(item:AdminNotification){if(item.isRead)return;try{await markRead(item.id);}catch(e){setError(e instanceof Error?e.message:"Unable to update notification.");}}
  const unread=items.filter(i=>!i.isRead).length;
  return <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-cyan-700">Aqua Flow / Updates</p><h1 className="mt-2 text-3xl font-black text-slate-900">Notifications</h1><p className="mt-1 text-sm text-slate-500">Stock alerts and operational updates for your store.</p></div><span className="rounded-full bg-cyan-50 px-3 py-1.5 text-xs font-bold text-cyan-800">{unread} unread</span></div>
