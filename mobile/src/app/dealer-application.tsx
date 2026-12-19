@@ -24,7 +24,7 @@ export default function DealerApplicationScreen(){
 
  async function submit(){
   if(!businessName.trim()||!businessAddress.trim()||!phone.trim())return Alert.alert("Missing details","Complete all required fields.");
-  if(!/^[6-9]\\d{9}$/.test(phone.trim()))return Alert.alert("Contact number","Enter a valid 10-digit Indian mobile number.");
+  if(!/^[6-9][0-9]{9}$/.test(phone.trim()))return Alert.alert("Contact number","Enter a valid 10-digit Indian mobile number.");
   try{
    setBusy(true);
    await submitDealerApplication({businessName,businessAddress,phone});
