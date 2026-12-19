@@ -9,6 +9,7 @@ import {
 } from "../services/productService";
 import type { Product } from "../types/product.types";
 import type { Category } from "../services/categoryService";
+import { ProductImageUpload } from "../components/products/ProductImageUpload";
 
 type ProductFormData = {
   name: string;
@@ -531,22 +532,14 @@ export function ProductsPage() {
                   />
                 </div>
 
-                {/* Image URL */}
+                {/* Product Image - direct Cloudinary upload */}
                 <div className="sm:col-span-2">
-                  <label className="mb-2 block text-sm font-medium text-gray-700">
-                    Product Image URL
-                  </label>
-                  <input
-                    type="url"
-                    name="imageUrl"
+                  <ProductImageUpload
                     value={formData.imageUrl}
-                    onChange={handleInputChange}
-                    placeholder="https://example.com/product-image.jpg"
-                    className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    onChange={(imageUrl) =>
+                      setFormData((previous) => ({ ...previous, imageUrl }))
+                    }
                   />
-                  <p className="mt-1 text-xs text-gray-400">
-                    Optional. Provide a publicly accessible image URL.
-                  </p>
                 </div>
 
                 {/* Description */}
