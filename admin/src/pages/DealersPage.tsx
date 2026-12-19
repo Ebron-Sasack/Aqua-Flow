@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from "react";
 import {collection,onSnapshot,orderBy,query} from "firebase/firestore";
-import {Building2,CheckCircle2,Clock3,ShieldAlert,X,XCircle} from "lucide-react";
+import {Building2,CheckCircle2,Clock3,ShieldAlert,XCircle} from "lucide-react";
 import {db} from "../config/firebase";
 import {reviewDealer,type DealerApplication} from "../services/dealerService";
 
