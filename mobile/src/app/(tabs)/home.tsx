@@ -159,7 +159,7 @@ export default function HomeScreen() {
         ) : products.length > 0 ? (
           <View style={styles.productGrid}>
             {products.slice(0, 4).map((product) => (
-              <ProductCard key={product.id} product={product} onAdd={add} />
+              <ProductCard key={product.id} product={product} onAdd={add} variant="featured" />
             ))}
           </View>
         ) : (
