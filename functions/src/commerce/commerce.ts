@@ -272,16 +272,45 @@ export const reviewDealerApplication = onCall(async (request) => {
   const applicationId = cleanText(request.data?.applicationId, "Application ID");
   const decision = request.data?.decision;
   if (!["approved", "rejected"].includes(decision)) throw new HttpsError("invalid-argument", "Choose approve or reject.");
+
   await adminDb.runTransaction(async (tx) => {
     const ref = adminDb.collection("dealerApplications").doc(applicationId);
     const application = await tx.get(ref);
-    if (!application.exists || application.data()?.status !== "pending") throw new HttpsError("failed-precondition", "Application is no longer pending.");
+    if (!application.exists) throw new HttpsError("not-found", "Dealer application not found.");
+
+    const currentStatus = application.data()?.status;
     const userRef = users.doc(String(application.data()?.userId));
     const profile = await tx.get(userRef);
-    if (!profile.exists || profile.data()?.role !== "customer") throw new HttpsError("failed-precondition", "Customer account is unavailable.");
-    tx.update(ref, {status: decision, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
-    if (decision === "approved") tx.update(userRef, {role: "dealer", businessName: application.data()?.businessName,
-      businessAddress: application.data()?.businessAddress, phone: application.data()?.phone, updatedAt: FieldValue.serverTimestamp()});
+    if (!profile.exists) throw new HttpsError("failed-precondition", "Applicant account is unavailable.");
+
+    if (currentStatus === "pending") {
+      if (profile.data()?.role !== "customer") throw new HttpsError("failed-precondition", "Applicant account is not eligible for dealer approval.");
+      tx.update(ref, {status: decision, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+      if (decision === "approved") {
+        tx.update(userRef, {
+          role: "dealer",
+          businessName: application.data()?.businessName,
+          businessAddress: application.data()?.businessAddress,
+          phone: application.data()?.phone,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return;
+    }
+
+    if (currentStatus === "approved" && decision === "rejected") {
+      if (profile.data()?.role !== "dealer") throw new HttpsError("failed-precondition", "Approved dealer account is not active.");
+      tx.update(ref, {status: "rejected", reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+      tx.update(userRef, {
+        role: "customer",
+        businessName: FieldValue.delete(),
+        businessAddress: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+
+    throw new HttpsError("failed-precondition", "This application cannot be changed from its current status.");
   });
   return {success: true};
 });
@@ -548,34 +577,4 @@ export const refundCancelledOrder = onCall({secrets: [razorpayKeyId, razorpayKey
   if (!refundResponse.ok || !refund.id) throw new HttpsError("failed-precondition", refund.error?.description ?? "Razorpay could not process the refund.");
   await ref.update({status: "cancelled", refundStatus: "processed", refundId: refund.id, refundedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
   return {success: true, refundId: refund.id, message: "Refund submitted to the original payment method."};
-});
-
-
-// Admin-only role management. Dealer promotions are allowed only after an approved
-// application exists; demotions preserve the application history for auditing.
-export const setAccountRole = onCall(async (request) => {
-  const admin = await requireRole(request, ["admin"]);
-  const userId = cleanText(request.data?.userId, "User ID");
-  const role = request.data?.role;
-  if (!["customer", "dealer"].includes(role)) {
-    throw new HttpsError("invalid-argument", "Choose customer or dealer.");
-  }
-  if (userId === admin.uid) {
-    throw new HttpsError("failed-precondition", "You cannot change your own administrator role.");
-  }
-  const userRef = users.doc(userId);
-  await adminDb.runTransaction(async (tx) => {
-    const profile = await tx.get(userRef);
-    if (!profile.exists) throw new HttpsError("not-found", "Account not found.");
-    const data = profile.data()!;
-    if (data.role === "admin") throw new HttpsError("permission-denied", "Administrator roles cannot be changed here.");
-    if (data.role === role) throw new HttpsError("failed-precondition", `Account is already a ${role}.`);
-    if (role === "dealer") {
-      const approved = await adminDb.collection("dealerApplications")
-        .where("userId", "==", userId).where("status", "==", "approved").limit(1).get();
-      if (approved.empty) throw new HttpsError("failed-precondition", "Approve a dealer application before promoting this account.");
-    }
-    tx.update(userRef, {role, updatedAt: FieldValue.serverTimestamp()});
-  });
-  return {success: true, message: `Account role updated to ${role}.`};
 });
