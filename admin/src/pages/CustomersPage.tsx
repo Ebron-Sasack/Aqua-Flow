@@ -1,8 +1,9 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { db } from "../config/firebase";
 import {
   Search,
-  RefreshCw,
   Users,
   UserCheck,
   UserX,
@@ -16,7 +17,6 @@ import {
 } from "lucide-react";
 
 import {
-  getCustomers,
   getCustomerById,
   updateCustomerStatus,
 } from "../services/customerService";
@@ -79,25 +79,32 @@ export function CustomersPage() {
   const [processingCustomerId, setProcessingCustomerId] =
     useState<string | null>(null);
 
-  const loadCustomers = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const data = await getCustomers();
-      setCustomers(data);
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to load customers.")
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadCustomers();
-  }, [loadCustomers]);
+    const customersQuery = query(collection(db, "users"), where("role", "==", "customer"));
+    return onSnapshot(customersQuery, (snapshot) => {
+      const data = snapshot.docs.map((doc) => {
+        const value = doc.data();
+        const createdAt = value.createdAt && typeof value.createdAt.toDate === "function"
+          ? value.createdAt.toDate().toISOString()
+          : typeof value.createdAt === "string" ? value.createdAt : null;
+        return {
+          id: doc.id,
+          displayName: value.displayName ?? "",
+          email: value.email ?? "",
+          phone: value.phone ?? "",
+          role: "customer" as const,
+          status: value.status,
+          createdAt,
+        } as Customer;
+      });
+      data.sort((a,b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
+      setCustomers(data);
+      setLoading(false);
+    }, (err) => {
+      setError(getErrorMessage(err, "Unable to watch customers."));
+      setLoading(false);
+    });
+  }, []);
 
   const filteredCustomers = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -197,18 +204,7 @@ export function CustomersPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadCustomers()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <RefreshCw
-            size={16}
-            className={loading ? "animate-spin" : ""}
-          />
-          Refresh
-        </button>
+
       </div>
 
       {/* SUCCESS MESSAGE */}
