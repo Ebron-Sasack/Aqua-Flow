@@ -1,9 +1,17 @@
+export type ServiceBookingStatus = "pending" | "confirmed" | "assigned" | "completed" | "cancelled";
+
 export interface ServiceBooking {
   id: string;
   bookingNumber: string;
+  userId: string;
   customerName: string;
-  productName: string;
+  customerEmail?: string;
   serviceType: string;
-  scheduledAt: string;
-  status: "pending" | "confirmed" | "assigned" | "completed" | "cancelled";
+  preferredDate: string;
+  address: string;
+  notes?: string;
+  status: ServiceBookingStatus;
+  assignedTo?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }

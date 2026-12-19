@@ -19,11 +19,11 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
       match /{subcollection}/{documentId} { allow read, write: if false; }
     }
-    // Read-only admin subscriptions; all writes remain behind validated Cloud Functions.
     match /products/{id} { allow read: if isAdmin(); allow write: if false; }
     match /categories/{id} { allow read: if isAdmin(); allow write: if false; }
     match /orders/{id} { allow read: if isAdmin(); allow write: if false; }
     match /dealerApplications/{id} { allow read: if isAdmin(); allow write: if false; }
+    match /serviceBookings/{id} { allow read: if isAdmin(); allow write: if false; }
     match /productSubscriptions/{id} { allow read, write: if false; }
     match /notifications/{id} {
       allow get, list: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
