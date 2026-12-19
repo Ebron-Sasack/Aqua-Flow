@@ -6,9 +6,9 @@ import { formatDate } from "../../utils/formatDate";
 const columns: Column<ServiceBooking>[] = [
   { key: "booking", header: "Booking", render: (row) => <span className="font-semibold">{row.bookingNumber}</span> },
   { key: "customer", header: "Customer", render: (row) => row.customerName },
-  { key: "product", header: "Product", render: (row) => row.productName },
+  { key: "address", header: "Address", render: (row) => row.address },
   { key: "service", header: "Service type", render: (row) => row.serviceType },
-  { key: "date", header: "Scheduled", render: (row) => formatDate(row.scheduledAt) },
+  { key: "date", header: "Preferred date", render: (row) => formatDate(row.preferredDate) },
   { key: "status", header: "Status", render: (row) => <StatusBadge status={row.status} /> },
 ];
 
