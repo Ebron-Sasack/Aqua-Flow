@@ -33,6 +33,19 @@ export function CartProvider({children}:{children:ReactNode}) {
   const [itemsLoading,setItemsLoading] = useState(false);
   const [checkoutItems,setCheckoutItems] = useState<CartItem[] | null>(null);
 
+  useEffect(()=>{
+    if(role!=="dealer")return;
+    setItems(current=>{
+      let changed=false;
+      const normalized=current.map(line=>{
+        if(line.quantity>=10)return line;
+        changed=true;
+        return {...line,quantity:10};
+      });
+      return changed?normalized:current;
+    });
+  },[role]);
+
   // Each account has its own local cart. The cloud cart is the cross-device source of truth.
   useEffect(()=>{
     let active=true;
