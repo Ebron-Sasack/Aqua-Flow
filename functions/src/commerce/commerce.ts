@@ -261,6 +261,20 @@ export const submitDealerApplication = onCall(async (request) => {
   return {success: true, applicationId: ref.id};
 });
 
+export const getMyDealerApplication = onCall(async (request) => {
+  const user = await requireRole(request, ["customer", "dealer"]);
+  const snapshot = await adminDb.collection("dealerApplications")
+    .where("userId", "==", user.uid)
+    .get();
+  if (snapshot.empty) return {success: true, application: null};
+  const latest = snapshot.docs.sort((a, b) => {
+    const aTime = a.data().createdAt?.toMillis?.() ?? 0;
+    const bTime = b.data().createdAt?.toMillis?.() ?? 0;
+    return bTime - aTime;
+  })[0];
+  return {success: true, application: {id: latest.id, ...latest.data()}};
+});
+
 export const getDealerApplications = onCall(async (request) => {
   await requireRole(request, ["admin"]);
   const snapshot = await adminDb.collection("dealerApplications").orderBy("createdAt", "desc").limit(200).get();
@@ -273,7 +287,7 @@ export const reviewDealerApplication = onCall(async (request) => {
   const decision = request.data?.decision;
   if (!["approved", "rejected"].includes(decision)) throw new HttpsError("invalid-argument", "Choose approve or reject.");
 
-  await adminDb.runTransaction(async (tx) => {
+  const wasApprovedDealer = await adminDb.runTransaction(async (tx) => {
     const ref = adminDb.collection("dealerApplications").doc(applicationId);
     const application = await tx.get(ref);
     if (!application.exists) throw new HttpsError("not-found", "Dealer application not found.");
@@ -295,7 +309,7 @@ export const reviewDealerApplication = onCall(async (request) => {
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
-      return;
+      return false;
     }
 
     if (currentStatus === "approved" && decision === "rejected") {
@@ -307,11 +321,29 @@ export const reviewDealerApplication = onCall(async (request) => {
         businessAddress: FieldValue.delete(),
         updatedAt: FieldValue.serverTimestamp(),
       });
-      return;
+      return true;
     }
 
     throw new HttpsError("failed-precondition", "This application cannot be changed from its current status.");
   });
+
+  if (decision === "rejected") {
+    const applicationDoc = await adminDb.collection("dealerApplications").doc(applicationId).get();
+    const applicationData = applicationDoc.data();
+    if (applicationData?.userId) {
+      await adminDb.collection("notifications").add({
+        userId: String(applicationData.userId),
+        type: wasApprovedDealer ? "dealer_access_revoked" : "dealer_application_rejected",
+        title: wasApprovedDealer ? "Dealer access updated" : "Dealer application update",
+        message: wasApprovedDealer
+          ? "Your dealer access has been revoked by Aqua Flow Admin. Your account is now a customer account."
+          : "Your dealer application was rejected by Aqua Flow Admin. You can apply again from your profile.",
+        relatedApplicationId: applicationId,
+        isRead: false,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+  }
   return {success: true};
 });
 

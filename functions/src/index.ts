@@ -64,6 +64,7 @@ export {
   updateOrderStatus,
   cancelMyOrder,
   submitDealerApplication,
+  getMyDealerApplication,
   getDealerApplications,
   reviewDealerApplication,
   subscribeToProduct,
