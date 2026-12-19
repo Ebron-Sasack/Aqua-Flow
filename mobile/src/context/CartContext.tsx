@@ -88,7 +88,7 @@ export function CartProvider({children}:{children:ReactNode}) {
     itemsLoading,
     add:(product)=>setItems(current=>{
       const found=current.find(line=>line.product.id===product.id);
-      return found?current.map(line=>line.product.id===product.id?{...line,quantity:line.quantity+1}:line):[...current,{product,quantity:1}];
+      return found?current.map(line=>line.product.id===product.id?{...line,quantity:line.quantity+1}:line):[...current,{product,quantity:role==="dealer"?10:1}];
     }),
     remove:(id)=>setItems(current=>current.filter(line=>line.product.id!==id)),
     setQuantity:(id,quantity)=>setItems(current=>current.map(line=>line.product.id===id?{...line,quantity:Math.max(role==="dealer"?10:1,Math.floor(quantity))}:line)),
