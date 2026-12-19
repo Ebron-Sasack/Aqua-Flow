@@ -61,7 +61,7 @@ export const createServiceRequest = onCall(async (request) => {
   const serviceType = requiredText(data.serviceType, "Service type", 60);
   if (!serviceTypes.includes(serviceType)) throw new HttpsError("invalid-argument", "Choose a valid service type.");
   const preferredDate = requiredText(data.preferredDate, "Preferred date", 10);
-  const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(preferredDate);
+  const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(preferredDate);
   if (!dateParts) throw new HttpsError("invalid-argument", "Choose a valid preferred date.");
   const [, yearText, monthText, dayText] = dateParts;
   const year = Number(yearText);
