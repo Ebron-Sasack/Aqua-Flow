@@ -261,6 +261,18 @@ export const submitDealerApplication = onCall(async (request) => {
   return {success: true, applicationId: ref.id};
 });
 
+export const getMyDealerApplication = onCall(async (request) => {
+  const user = await requireRole(request, ["customer", "dealer"]);
+  const snapshot = await adminDb.collection("dealerApplications")
+    .where("userId", "==", user.uid)
+    .orderBy("createdAt", "desc")
+    .limit(1)
+    .get();
+  if (snapshot.empty) return {success: true, application: null};
+  const doc = snapshot.docs[0];
+  return {success: true, application: {id: doc.id, ...doc.data()}};
+});
+
 export const getDealerApplications = onCall(async (request) => {
   await requireRole(request, ["admin"]);
   const snapshot = await adminDb.collection("dealerApplications").orderBy("createdAt", "desc").limit(200).get();
@@ -312,6 +324,20 @@ export const reviewDealerApplication = onCall(async (request) => {
 
     throw new HttpsError("failed-precondition", "This application cannot be changed from its current status.");
   });
+
+  const applicationDoc = await adminDb.collection("dealerApplications").doc(applicationId).get();
+  const applicationData = applicationDoc.data();
+  if (decision === "rejected" && applicationData?.userId) {
+    await adminDb.collection("notifications").add({
+      userId: String(applicationData.userId),
+      type: "dealer_application_rejected",
+      title: "Dealer application update",
+      message: "Your dealer application was rejected by Aqua Flow Admin. You can review the details and apply again from your profile.",
+      relatedApplicationId: applicationId,
+      isRead: false,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  }
   return {success: true};
 });
 
