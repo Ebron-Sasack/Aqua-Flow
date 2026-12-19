@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from "react";
 import {collection,onSnapshot,orderBy,query} from "firebase/firestore";
-import {Building2,CheckCircle2,Clock3,ShieldCheck,Users,UserRoundCog} from "lucide-react";
+import {Building2,CheckCircle2,Clock3,Users,UserRoundCog} from "lucide-react";
 import {db} from "../config/firebase";
 import {reviewDealer,setAccountRole,type DealerApplication,type ManagedAccount} from "../services/dealerService";
 function dateLabel(value:unknown){if(!value)return "Recently";const v=value as {seconds?:number;_seconds?:number};const d=typeof v.seconds==="number"?new Date(v.seconds*1000):typeof v._seconds==="number"?new Date(v._seconds*1000):new Date(String(value));return Number.isNaN(d.getTime())?"Recently":d.toLocaleDateString("en-IN",{dateStyle:"medium"});}
